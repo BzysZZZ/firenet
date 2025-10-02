@@ -14,8 +14,6 @@ from tqdm import tqdm
 from voc12.datasetloader import mapper_img_to_path_dic_based
 
 
-
-
 def _check_zero_error_visual(print_std: bool = False, visual: bool = False):
 
     def check_std_for_all_images(base_path="E:/mapper", st_index=2, end_index=21, num_channels=10):
@@ -116,6 +114,158 @@ def _check_zero_error_visual(print_std: bool = False, visual: bool = False):
         plot_std_distribution(channel_std)
 
 
+def _check_zero_error_visual_1(print_std: bool = False, visual: bool = False):
+    import os
+    import numpy as np
+    import rasterio
+    from tqdm import tqdm
+    import matplotlib.pyplot as plt
+
+    mapper_root = "E:/mapper"
+    pre_root = "F:/dataset"
+    num_channels = 10
+
+    # ✅ 指定跳过的完整路径列表（已标准化路径分隔符）
+    file_list = [
+        r"E:/mapper/loc4patch/patch/patch_12_tile_0000.tif",
+        r"E:/mapper/loc4patch/patch/patch_12_tile_0019.tif",
+        r"E:/mapper/loc4patch/patch/patch_13_tile_0000.tif",
+        r"E:/mapper/loc4patch/patch/patch_3_tile_0000.tif",
+        r"E:/mapper/loc7patch/patch/patch_6_tile_0000.tif",
+        r"E:/mapper/loc7patch/patch/patch_6_tile_0001.tif",
+        r"E:/mapper/loc7patch/patch/patch_6_tile_0014.tif",
+        r"E:/mapper/loc7patch/patch/patch_6_tile_0015.tif",
+        r"E:/mapper/loc7patch/patch/patch_6_tile_0028.tif",
+        r"E:/mapper/loc7patch/patch/patch_6_tile_0042.tif",
+        r"E:/mapper/loc7patch/patch/patch_6_tile_0056.tif",
+        r"E:/mapper/loc7patch/patch/patch_6_tile_0070.tif",
+        r"E:/mapper/loc8patch/patch/patch_10_tile_0000.tif",
+        r"E:/mapper/loc8patch/patch/patch_10_tile_0001.tif",
+        r"E:/mapper/loc8patch/patch/patch_10_tile_0019.tif",
+        r"E:/mapper/loc8patch/patch/patch_10_tile_0038.tif",
+        r"E:/mapper/loc8patch/patch/patch_12_tile_0000.tif",
+        r"E:/mapper/loc8patch/patch/patch_4_tile_0000.tif",
+        r"E:/mapper/loc8patch/patch/patch_4_tile_0008.tif",
+        r"E:/mapper/loc8patch/patch/patch_4_tile_0016.tif",
+        r"E:/mapper/loc8patch/patch/patch_7_tile_0000.tif",
+        r"E:/mapper/loc8patch/patch/patch_7_tile_0001.tif",
+        r"E:/mapper/loc8patch/patch/patch_7_tile_0010.tif",
+        r"E:/mapper/loc8patch/patch/patch_7_tile_0020.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0078.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0079.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0080.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0091.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0092.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0093.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0094.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0095.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0096.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0097.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0104.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0105.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0106.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0107.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0108.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0109.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0110.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0111.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0112.tif",
+        r"E:/mapper/loc13patch/patch/patch_0912_tile_0113.tif"
+    ]
+    skip_set = set(p.replace("\\", "/") for p in file_list)
+
+    # 初始化结果容器
+    post_std = {f"channel_{i}": [] for i in range(num_channels)}
+    pre_std = {f"channel_{i}": [] for i in range(num_channels)}
+    zero_std_images = []
+    error_images = []
+
+    for i in range(2, 25):  # loc2 到 loc24
+        post_dir = os.path.join(mapper_root, f"loc{i}patch", "patch")
+        if not os.path.exists(post_dir):
+            print(f"⚠️ 目录不存在: {post_dir}")
+            continue
+
+        for post_name in tqdm(os.listdir(post_dir), desc=f"处理 loc{i}"):
+            if not post_name.endswith(".tif"):
+                continue
+
+            post_path = os.path.join(post_dir, post_name).replace("\\", "/")
+            if post_path in skip_set:
+                continue
+
+            # 构造 pre 图像路径
+            pre_name = post_name.replace("patch", "pre", 1)
+            pre_path = os.path.join(pre_root, f"loc{i}_pre", "patch", pre_name)
+
+            for path, std_dict, tag in [(post_path, post_std, 'post'), (pre_path, pre_std, 'pre')]:
+                if not os.path.exists(path):
+                    error_images.append((path, f"{tag} 文件不存在"))
+                    continue
+                try:
+                    with rasterio.open(path) as src:
+                        img = src.read()
+                    if img.shape[0] != num_channels:
+                        error_images.append((path, f"{tag} 通道数错误: {img.shape[0]}"))
+                        continue
+                    for c in range(num_channels):
+                        std_val = np.std(img[c])
+                        std_dict[f"channel_{c}"].append(std_val)
+                        if std_val == 0:
+                            zero_std_images.append((path, c, tag))
+                except Exception as e:
+                    error_images.append((path, f"{tag} 读取失败: {str(e)}"))
+                    continue
+
+    # ========================
+    # 可选输出
+    # ========================
+    def print_statistics(channel_std, tag):
+        print(f"\n📊 {tag} 图像通道标准差统计：")
+        for c in range(num_channels):
+            stds = channel_std[f"channel_{c}"]
+            if not stds:
+                print(f"通道 {c}: 无数据")
+                continue
+            print(
+                f"通道 {c}:\n"
+                f"  - 最小: {np.min(stds):.4f}\n"
+                f"  - 最大: {np.max(stds):.4f}\n"
+                f"  - 均值: {np.mean(stds):.4f}\n"
+                f"  - 中位数: {np.median(stds):.4f}\n"
+                f"  - 零值个数: {sum(s == 0 for s in stds)}"
+            )
+
+    def plot_std_distribution(channel_std, tag):
+        plt.figure(figsize=(12, 6))
+        for c in range(num_channels):
+            plt.subplot(2, 5, c + 1)
+            plt.hist(channel_std[f"channel_{c}"], bins=50, alpha=0.7)
+            plt.title(f"{tag} Channel {c}")
+            plt.xlabel("Std")
+            plt.ylabel("Freq")
+        plt.tight_layout()
+        plt.show()
+
+    # 打印结果
+    if zero_std_images:
+        print("\n🟠 以下图像的某些通道标准差为零：")
+        for path, c, tag in zero_std_images:
+            print(f"图像: {path}, 通道: {c}, 时相: {tag}")
+
+    if error_images:
+        print("\n🔴 以下图像处理失败：")
+        for path, reason in error_images:
+            print(f"{path} - {reason}")
+
+    if print_std:
+        print_statistics(post_std, 'Post')
+        print_statistics(pre_std, 'Pre')
+
+    if visual:
+        plot_std_distribution(post_std, 'Post')
+        plot_std_distribution(pre_std, 'Pre')
+
 
 def _check_std_from_label(label_path, base_path="E:/mapper", num_channels=10):
     """
@@ -178,67 +328,4 @@ def _check_std_from_label(label_path, base_path="E:/mapper", num_channels=10):
 
 
 if __name__ == '__main__':
-    from tqdm import tqdm
-
-    # 初始化进度条（网页3、网页4、网页5）
-    test_dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF("voc12/test_mul.txt", root_path="voc12")
-    dataloader = DataLoader(test_dataset, batch_size=1, shuffle=False)
-    model = step.MWGM_Net.MWGM_Net()
-    model.load_state_dict(torch.load('E:/DWSLNet-main/sess/lb_weight.pth'))
-
-    # 预加载标签字典（网页2）
-    data_dict = {}
-    with open('voc12/test_mul.txt', 'r') as file:
-        for line in file:
-            if line:
-                line = line.strip().split(" ")
-                key = line[0]
-                value = line[1]
-                data_dict[key] = value
-
-    # 评估循环（网页3、网页4）
-    total_samples = 4531
-    progress_bar = tqdm(dataloader,
-                        desc="Testing",
-                        unit="img",
-                        bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}]")
-
-    right_count = 0
-    fire_total=0
-    fault = 0
-    for item in progress_bar:
-        img = item['img']
-        name = item['name'][0]
-        label = item['label']
-
-        # 模型推理
-        with torch.no_grad():
-            res = model(img)
-
-        # 结果处理
-        prob = torch.softmax(res, dim=1)
-        result = torch.argmax(prob, dim=1).cpu().numpy().astype(int)
-        result = str(result.item())
-        name = voc12.datasetloader.mapper_path_to_img_dict_based(name)
-        truth = data_dict.get(name)
-
-        if truth=='1':
-            fire_total+=1
-
-
-
-        # 更新统计
-        if truth == result:
-            right_count += 1
-        if truth == '1' and result == '0':
-            fault += 1
-
-        # 实时更新进度信息（网页3、网页4）
-        current_acc = right_count / (progress_bar.n + 1e-7)  # 防止除零
-        progress_bar.set_postfix({
-            'Acc': f"{current_acc:.2%}",  # 实时准确率
-            'Correct': right_count  # 正确样本数
-        })
-
-    print(
-        f"\nFinal Accuracy: {right_count}/{total_samples} ({right_count / total_samples:.2%}) \n recognized acc: {fire_total-fault}/{fire_total}({(fire_total-fault)/fire_total:.2%})")
+    _check_zero_error_visual_1(True,True)

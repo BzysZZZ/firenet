@@ -84,15 +84,15 @@ def validate(model, data_loader):
                 val_loss_meter.add({'loss': loss1.item()})
 
                 """===============平均f1分数==============="""
-                label = labels[i]
-                part_pred = (x > 0.5).long()
-                conf_matrix = compute_confusion_matrix_new(part_pred, label)
-                tn, fp = conf_matrix[0]
-                fn, tp = conf_matrix[1]
-                precision = tp / (tp + fp) if (tp + fp) > 0 else 0
-                recall = tp / (tp + fn) if (tp + fn) > 0 else 0
-                f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0
-                f1_scores.append(f1)
+                # label = labels[i]
+                # part_pred = (x > 0.5).long()
+                # conf_matrix = compute_confusion_matrix_new(part_pred, label)
+                # tn, fp = conf_matrix[0]
+                # fn, tp = conf_matrix[1]
+                # precision = tp / (tp + fp) if (tp + fp) > 0 else 0
+                # recall = tp / (tp + fn) if (tp + fn) > 0 else 0
+                # f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0
+                # f1_scores.append(f1)
                 """=============================="""
     all_preds = torch.cat(all_preds, dim=0)  #
     all_labels = torch.cat(all_labels, dim=0)  #
@@ -102,7 +102,7 @@ def validate(model, data_loader):
     model.train()
     val_loss = val_loss_meter.pop('loss')
     print(f'loss:{val_loss:.4f}')
-    val_F1 = sum(f1_scores) / len(f1_scores)  # 删掉
+    # val_F1 = sum(f1_scores) / len(f1_scores)  # 删掉
     val_F1_full = print_confusion_matrix(conf_matrix_full)
     print(f'avg_f1_score:{val_F1:.4f}\nfull_f1_score:{val_F1_full:.4f}')  # 删掉
 
