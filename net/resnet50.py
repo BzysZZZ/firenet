@@ -6,10 +6,6 @@ import torch.utils.model_zoo as model_zoo
 from collections import OrderedDict
 from net.MARS import MARS
 
-model_urls = {
-    'resnet50': 'https://download.pytorch.org/models/resnet50-19c8e357.pth',
-}
-
 
 class FixedBatchNorm(nn.BatchNorm2d):
     def forward(self, input):
@@ -70,7 +66,7 @@ class ResNet(nn.Module):
     def __init__(self, block, layers, strides=(2, 2, 2, 2), dilations=(1, 1, 1, 1), use_MARS=False):
         self.inplanes = 64
         super(ResNet, self).__init__()
-        self.conv1 = nn.Conv2d(10, 64, kernel_size=7, stride=strides[0], padding=3,
+        self.conv1 = nn.Conv2d(9, 64, kernel_size=7, stride=strides[0], padding=3,
                                bias=False)
         self.bn1 = FixedBatchNorm(64)
         self.relu = nn.ReLU(inplace=True)
@@ -123,8 +119,8 @@ class ResNet(nn.Module):
 
 def resnet50(pretrained=False, use_MARS=False, **kwargs):
     model = ResNet(Bottleneck, [3, 4, 6, 3], use_MARS=use_MARS, **kwargs)
-    # model = ResNet(Bottleneck, [3, 4, 23, 3], use_MARS=use_MARS, **kwargs)
-    # model = ResNet(Bottleneck, [2, 2, 2, 2], use_MARS=use_MARS, **kwargs)
+    # model=ResNet(Bottleneck,[2,2,2,2],use_MARS=use_MARS,**kwargs)
+
     model_name = "resnet50"
 
     if pretrained:

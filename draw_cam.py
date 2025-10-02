@@ -148,7 +148,7 @@ from matplotlib.gridspec import GridSpec
 
 def visualize_cam_with_overlay(cam_path, img_path, band_index=10):
     """
-    将CAM热力图叠加到原始图像上显示
+    将CAM热力图叠加到原始图像上显示，仅显示RGB图像(第432波段)、band10波段、trad_cam和guid_cam
 
     参数:
         cam_path (str): CAM数据文件路径 (.npz)
@@ -157,19 +157,25 @@ def visualize_cam_with_overlay(cam_path, img_path, band_index=10):
     """
     # 1. 加载原始图像数据
     with rasterio.open(img_path) as src:
-        band_data = src.read(band_index)
+        # 读取第4、3、2波段作为RGB
+        band_rgb_data = src.read([4, 3, 2])  # 第4、3、2波段
+        band10_data = src.read(band_index)   # 第10波段
 
         # 获取图像元数据用于可视化
         transform = src.transform
-        crs = src.crs
         extent = [transform[2],
                   transform[2] + transform[0] * src.width,
                   transform[5] + transform[4] * src.height,
                   transform[5]]
 
-        # 归一化波段数据用于显示
-        band_norm = cv2.normalize(band_data, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-        band_rgb = cv2.cvtColor(band_norm, cv2.COLOR_GRAY2RGB)  # 转换为RGB用于叠加
+        # 归一化RGB数据
+        rgb_norm = np.zeros_like(band_rgb_data, dtype=np.uint8)
+        for i in range(3):
+            rgb_norm[i] = cv2.normalize(band_rgb_data[i], None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+        rgb_image = np.moveaxis(rgb_norm, 0, -1)  # 转换为[H, W, 3]
+
+        # 归一化第10波段数据
+        band10_norm = cv2.normalize(band10_data, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
 
     # 2. 加载CAM数据
     cam_data = np.load(cam_path)
@@ -183,15 +189,14 @@ def visualize_cam_with_overlay(cam_path, img_path, band_index=10):
         guid_cam = guid_cam[0, 0]
 
     # 3. 调整CAM大小以匹配原始图像
-    if band_data.shape != trad_cam.shape:
-        trad_cam = cv2.resize(trad_cam, band_data.shape[::-1])
-    if band_data.shape != guid_cam.shape:
-        guid_cam = cv2.resize(guid_cam, band_data.shape[::-1])
+    if band10_data.shape != trad_cam.shape:
+        trad_cam = cv2.resize(trad_cam, band10_data.shape[::-1])
+    if band10_data.shape != guid_cam.shape:
+        guid_cam = cv2.resize(guid_cam, band10_data.shape[::-1])
 
     # 4. 归一化CAM数据
     trad_cam_norm = cv2.normalize(trad_cam, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
     guid_cam_norm = cv2.normalize(guid_cam, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-
 
     # 5. 创建热力图 (使用JET色彩映射)
     trad_heatmap = cv2.applyColorMap(trad_cam_norm, cv2.COLORMAP_JET)
@@ -201,76 +206,35 @@ def visualize_cam_with_overlay(cam_path, img_path, band_index=10):
     guid_heatmap_rgb = cv2.cvtColor(guid_heatmap, cv2.COLOR_BGR2RGB)
 
     # 6. 创建叠加图像
+    band_rgb = cv2.cvtColor(band10_norm, cv2.COLOR_GRAY2RGB)  # 转换为RGB用于叠加
     trad_blended = cv2.addWeighted(band_rgb, 0.6, trad_heatmap_rgb, 0.4, 0)
     guid_blended = cv2.addWeighted(band_rgb, 0.6, guid_heatmap_rgb, 0.4, 0)
 
     # 7. 创建可视化布局
-    fig = plt.figure(figsize=(18, 12))
-    gs = GridSpec(3, 3, figure=fig)
+    fig = plt.figure(figsize=(12, 8))
+    gs = GridSpec(2, 2, figure=fig)
 
-    # 7.1 原始图像
+    # 7.1 RGB图像 (第4、3、2波段)
     ax1 = fig.add_subplot(gs[0, 0])
-    ax1.imshow(band_norm, cmap='gray', extent=extent)
-    ax1.set_title(f'Band {band_index} (Gray Scale)')
+    ax1.imshow(rgb_image, extent=extent)
+    ax1.set_title('RGB Image (Bands 4,3,2)')
     ax1.set_xlabel('Easting')
     ax1.set_ylabel('Northing')
 
-    # 7.2 传统CAM热力图
+    # 7.2 第10波段
     ax2 = fig.add_subplot(gs[0, 1])
-    ax2.imshow(trad_heatmap_rgb, extent=extent)
-    ax2.set_title('Traditional CAM Heatmap')
+    ax2.imshow(band10_norm, cmap='gray', extent=extent)
+    ax2.set_title(f'Band {band_index} (Gray Scale)')
 
-    # 7.3 引导CAM热力图
-    ax3 = fig.add_subplot(gs[0, 2])
-    ax3.imshow(guid_heatmap_rgb, extent=extent)
-    ax3.set_title('Guided CAM Heatmap')
+    # 7.3 传统CAM热力图
+    ax3 = fig.add_subplot(gs[1, 0])
+    ax3.imshow(trad_heatmap_rgb, extent=extent)
+    ax3.set_title('Traditional CAM Heatmap')
 
-    # 7.4 传统CAM叠加效果
-    ax4 = fig.add_subplot(gs[1, 0])
-    ax4.imshow(trad_blended, extent=extent)
-    ax4.set_title('Traditional CAM Overlay')
-
-    # 7.5 引导CAM叠加效果
-    ax5 = fig.add_subplot(gs[1, 1])
-    ax5.imshow(guid_blended, extent=extent)
-    ax5.set_title('Guided CAM Overlay')
-
-    # 7.6 差异图
-    diff = np.abs(trad_cam_norm - guid_cam_norm)
-    ax6 = fig.add_subplot(gs[1, 2])
-    ax6.imshow(diff, cmap='viridis', extent=extent)
-    ax6.set_title('Difference (Trad vs Guided)')
-
-    # 7.7 放大区域对比 (左上角)
-    zoom_extent = [
-        extent[0] + (extent[1] - extent[0]) * 0.1,
-        extent[0] + (extent[1] - extent[0]) * 0.4,
-        extent[2] + (extent[3] - extent[2]) * 0.1,
-        extent[2] + (extent[3] - extent[2]) * 0.4
-    ]
-
-    ax7 = fig.add_subplot(gs[2, 0])
-    ax7.imshow(band_norm, cmap='gray', extent=extent)
-    ax7.imshow(trad_heatmap_rgb, alpha=0.4, extent=extent)
-    ax7.set_xlim(zoom_extent[:2])
-    ax7.set_ylim(zoom_extent[2:])
-    ax7.set_title('Zoomed Trad Overlay')
-
-    ax8 = fig.add_subplot(gs[2, 1])
-    ax8.imshow(band_norm, cmap='gray', extent=extent)
-    ax8.imshow(guid_heatmap_rgb, alpha=0.4, extent=extent)
-    ax8.set_xlim(zoom_extent[:2])
-    ax8.set_ylim(zoom_extent[2:])
-    ax8.set_title('Zoomed Guided Overlay')
-
-    # 7.8 颜色条
-    ax9 = fig.add_subplot(gs[2, 2])
-    gradient = np.linspace(0, 1, 256).reshape(1, 256)
-    ax9.imshow(gradient, aspect='auto', cmap='jet')
-    ax9.set_title('Heatmap Intensity')
-    ax9.set_yticks([])
-    ax9.set_xticks([0, 255])
-    ax9.set_xticklabels(['Low', 'High'])
+    # 7.4 引导CAM热力图
+    ax4 = fig.add_subplot(gs[1, 1])
+    ax4.imshow(guid_heatmap_rgb, extent=extent)
+    ax4.set_title('Guided CAM Heatmap')
 
     # 8. 添加标题和调整布局
     plt.suptitle(f'CAM Visualization - {img_path}', fontsize=16)
@@ -288,13 +252,17 @@ def visualize_cam_with_overlay(cam_path, img_path, band_index=10):
 
 if __name__ == '__main__':
     img_raw = "loc11_000215"
-    # img_raw="loc17_000051"
+    img_raw="loc17_000051"
+    img_raw='loc2_000040'
+    img_raw='loc2_000041'
+    img_raw='loc3_000501'
+    # img_raw='loc2_000047'
+    # img_raw='loc17_000068'
+    # img_raw='loc3_000153'
+    # img_raw=
     # heatmap1, heatmap2 = draw_arb(f"result/cam/{img_raw}_firenet_phy.npy.npz")
     img = voc12.datasetloader.mapper_img_to_path_dic_based(img_raw)
-    visualize_cam_with_overlay(f"result/cam/{img_raw}_FDN_net.npy.npz", img)
-    visualize_cam_with_overlay(f"result/cam/{img_raw}_FDN_without_BAI.npy.npz",img)
-    visualize_cam_with_overlay(f"result/cam/{img_raw}_FDN_strain_guided.npy.npz",img)
-    # visualize_cam_with_overlay(f"result/cam/{img_raw}_firenet_phy_guided3.npy.npz",img)
+    visualize_cam_with_overlay(f"result/cam/{img_raw}_raw_and_final.npz", img)
 
     """
     heatmap1,heatmap2=draw_arb(f"result/cam/{img_raw}_firenet.npy.npz")

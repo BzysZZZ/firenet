@@ -8,7 +8,7 @@ from misc import pyutils, torchutils, imutils
 from apex import amp
 import numpy as np
 import matplotlib.pyplot as plt
-from loss_function import LossFunction, BCEDiceLoss, threshold_guided_loss
+from .loss_function import LossFunction, BCEDiceLoss, threshold_guided_loss
 import cv2
 
 train_losses = {'loss1': [], 'loss_cps': [], 'loss': []}
@@ -413,7 +413,7 @@ def fun3():
     sample = dataset[1409]
     model = FDN_net()
     # model.load_state_dict(torch.load('E:/DWSLNet-main/sess/FDN_strain_guided.pth'))
-    model.load_state_dict(torch.load(f'E:/DWSLNet-main/sess/FDN_without_BAI.pth'))
+    model.load_state_dict(torch.load(f'E:/DWSLNet-main/sess/FDN.pth'))
     res = model(sample['img'].unsqueeze(0), sample['raw_img'].unsqueeze(0))
     trad_cams = res[6]
     new_cam = res[5]

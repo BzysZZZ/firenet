@@ -177,19 +177,10 @@ class MultispectralStatsCalculator:
         calculator.std = data['std']
         return calculator
 
-
 def calculate_dataset_stats(base_path="E:/mapper",
-                            st_index=2,
-                            end_index=21,
+                            st_index=1,
+                            end_index=30,
                             save_path="dataset_stats.npz"):
-    """
-    计算整个数据集的统计量
-    参数：
-        base_path: 数据集根目录
-        st_index: 起始位置索引
-        end_index: 结束位置索引
-        save_path: 统计量保存路径
-    """
     file_list = [
         r"E:/mapper/loc4patch\patch\patch_12_tile_0000.tif",
         r"E:/mapper/loc4patch\patch\patch_12_tile_0019.tif",
@@ -236,45 +227,46 @@ def calculate_dataset_stats(base_path="E:/mapper",
         r"E:/mapper/loc13patch\patch\patch_0912_tile_0112.tif",
         r"E:/mapper/loc13patch\patch\patch_0912_tile_0113.tif"
     ]
-    # 初始化计算器
+
     calculator = MultispectralStatsCalculator(num_bands=10)
 
-    # 遍历所有数据
     for loc_idx in range(st_index, end_index + 1):
-        loc_dir = os.path.join(base_path, f"loc{loc_idx}patch", "patch")
-        if not os.path.exists(loc_dir):
-            print(f"警告：跳过不存在的目录 {loc_dir}")
-            continue
+        # 处理 post 图像
+        post_dir = os.path.join(base_path, f"loc{loc_idx}patch", "patch")
+        if not os.path.exists(post_dir):
+            print(f"警告：跳过不存在的目录 {post_dir}")
+        else:
+            img_files = [f for f in os.listdir(post_dir) if
+                         f.endswith(".tif") and os.path.join(post_dir, f).replace("\\", "/") not in file_list]
+            for img_file in tqdm(img_files, desc=f"[post] loc{loc_idx}"):
+                img_path = os.path.join(post_dir, img_file)
+                try:
+                    with rasterio.open(img_path) as src:
+                        img_data = src.read().astype(np.float32)
+                        img_data[img_data == src.nodata] = np.nan
+                        calculator.update(img_data)
+                except Exception as e:
+                    print(f"错误：处理 {img_path} 失败 - {str(e)}")
 
-        # 获取所有tif文件
-        img_files = [f for f in os.listdir(loc_dir) if
-                     f.endswith(".tif") and f"E:/mapper/{loc_idx}patch\patch\\{f}" not in file_list]
+        # 处理 pre 图像
+        pre_dir = os.path.join("F:/dataset", f"loc{loc_idx}_pre", "patch")
+        if not os.path.exists(pre_dir):
+            print(f"警告：跳过不存在的目录 {pre_dir}")
+        else:
+            img_files = [f for f in os.listdir(pre_dir) if f.endswith(".tif")]
+            for img_file in tqdm(img_files, desc=f"[pre] loc{loc_idx}"):
+                img_path = os.path.join(pre_dir, img_file)
+                try:
+                    with rasterio.open(img_path) as src:
+                        img_data = src.read().astype(np.float32)
+                        img_data[img_data == src.nodata] = np.nan
+                        calculator.update(img_data)
+                except Exception as e:
+                    print(f"错误：处理 {img_path} 失败 - {str(e)}")
 
-        # 带进度条的遍历
-        for img_file in tqdm(img_files, desc=f"处理 loc{loc_idx}"):
-            img_path = os.path.join(loc_dir, img_file)
-
-            try:
-                with rasterio.open(img_path) as src:
-                    # 读取所有波段数据
-                    img_data = src.read()
-                    # 转换nodata为nan
-                    img_data = img_data.astype(np.float32)
-                    img_data[img_data == src.nodata] = np.nan
-
-                    # 更新统计量
-                    calculator.update(img_data)
-            except Exception as e:
-                print(f"错误：处理 {img_path} 失败 - {str(e)}")
-                continue
-
-    # 计算最终统计量
     calculator.compute()
-
-    # 保存结果
     calculator.save_stats(save_path)
     print(f"统计量已保存至 {save_path}")
-
     return calculator
 
 
@@ -435,43 +427,46 @@ def calculate_indice(x):
 
 
 def save_indices():
-    # 请根据实际情况修改数据集路径
-    dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF(
+    # 加载数据集
+    dataset = voc12.datasetloader.MultiTemporalDataset(
         'voc12/label.txt', root_path='voc12')
 
-    # 初始化最小值和最大值数组
+    # 初始化全局最小最大值
     min_values = np.full(5, np.inf)  # [min_swir, min_ndvi, min_nbr, min_afri, min_bai]
-    max_values = np.full(5, -np.inf)  # [max_swir, max_ndvi, max_nbr, max_afri, max_bai]
+    max_values = np.full(5, -np.inf)
 
-    # 使用tqdm显示进度条
-    for i in tqdm(range(len(dataset)), desc="计算统计量"):
+    # 遍历所有样本
+    for i in tqdm(range(len(dataset)), desc="计算统计量（post+pre）"):
         sample = dataset[i]
-        x = sample['raw_img']
 
-        # 计算各项指标
-        x_swir, x_ndvi, x_nbr, x_afri, x_bai = calculate_indice(x)
+        for key in ['raw_img', 'raw_pre']:  # 分别处理 post 和 pre
+            x = sample[key]
 
-        # 转换为numpy数组并计算当前批次的统计量
-        current_stats = np.array([
-            torch.min(x_swir).item(), torch.min(x_ndvi).item(),
-            torch.min(x_nbr).item(), torch.min(x_afri).item(),
-            torch.min(x_bai).item()
-        ])
+            try:
+                # 计算各项指数
+                x_swir, x_ndvi, x_nbr, x_afri, x_bai = calculate_indice(x)
 
-        current_max = np.array([
-            torch.max(x_swir).item(), torch.max(x_ndvi).item(),
-            torch.max(x_nbr).item(), torch.max(x_afri).item(),
-            torch.max(x_bai).item()
-        ])
+                current_min = np.array([
+                    torch.min(x_swir).item(), torch.min(x_ndvi).item(),
+                    torch.min(x_nbr).item(), torch.min(x_afri).item(),
+                    torch.min(x_bai).item()
+                ])
 
-        # 更新全局最小值和最大值
-        min_values = np.minimum(min_values, current_stats)
-        max_values = np.maximum(max_values, current_max)
+                current_max = np.array([
+                    torch.max(x_swir).item(), torch.max(x_ndvi).item(),
+                    torch.max(x_nbr).item(), torch.max(x_afri).item(),
+                    torch.max(x_bai).item()
+                ])
 
-    # 组合所有统计量
+                # 更新全局 min/max
+                min_values = np.minimum(min_values, current_min)
+                max_values = np.maximum(max_values, current_max)
+
+            except Exception as e:
+                print(f"处理样本 {i} 的 {key} 时发生错误：{e}")
+
+    # 保存统计数据
     all_stats = np.vstack([min_values, max_values])
-
-    # 保存到npz文件
     np.savez('multispectral_stats.npz',
              min_swir=all_stats[0, 0], max_swir=all_stats[1, 0],
              min_ndvi=all_stats[0, 1], max_ndvi=all_stats[1, 1],
@@ -479,13 +474,15 @@ def save_indices():
              min_afri=all_stats[0, 3], max_afri=all_stats[1, 3],
              min_bai=all_stats[0, 4], max_bai=all_stats[1, 4])
 
+    # 打印结果
     print("统计量计算完成并保存到 multispectral_stats.npz")
     print("各指标的最小值和最大值:")
     print("SWIR: 最小值={:.6f}, 最大值={:.6f}".format(all_stats[0, 0], all_stats[1, 0]))
     print("NDVI: 最小值={:.6f}, 最大值={:.6f}".format(all_stats[0, 1], all_stats[1, 1]))
-    print("NBR: 最小值={:.6f}, 最大值={:.6f}".format(all_stats[0, 2], all_stats[1, 2]))
+    print("NBR:  最小值={:.6f}, 最大值={:.6f}".format(all_stats[0, 2], all_stats[1, 2]))
     print("AFRI: 最小值={:.6f}, 最大值={:.6f}".format(all_stats[0, 3], all_stats[1, 3]))
-    print("BAI: 最小值={:.10f}, 最大值={:.10f}".format(all_stats[0, 4], all_stats[1, 4]))
+    print("BAI:  最小值={:.10f}, 最大值={:.10f}".format(all_stats[0, 4], all_stats[1, 4]))
+
 
 import seaborn as sns
 from net.CBAM_resnet import fire_Net
@@ -615,4 +612,57 @@ def calculate_bai_and_check(raw_img_tensor):
     return has_exceed, max_bai
 
 if __name__ == '__main__':
-    save_indices()
+    str="""loc26_000001 1
+loc26_000003 1
+loc26_000005 1
+loc26_000006 1
+loc26_000007 1
+loc26_000008 1
+loc26_000009 1
+loc26_000010 1
+loc26_000011 1
+loc26_000012 1
+loc26_000014 1
+loc26_000015 1
+loc26_000017 1
+loc26_000018 1
+loc26_000020 1
+loc26_000021 1
+loc26_000022 1
+loc26_000023 1
+loc26_000024 1
+loc26_000025 1
+loc26_000028 1
+loc26_000029 1
+loc26_000030 1
+loc26_000031 1
+loc26_000032 1
+loc26_000033 1
+loc26_000034 1
+loc26_000036 1
+loc26_000037 1
+loc26_000040 1
+loc26_000044 1
+loc26_000047 1
+loc26_000048 1
+loc26_000051 1
+loc26_000054 1
+loc26_000057 1
+loc26_000061 1
+loc26_000063 1
+loc26_000064 1
+loc26_000065 1
+loc26_000067 1
+loc26_000072 1
+loc26_000074 1
+loc27_000000 1
+loc27_000001 1
+loc27_000002 1
+loc27_000003 1"""
+    lines=str.strip().splitlines()
+    with open('check_file_loc.txt','w')as f:
+        for line in lines:
+            first_col = line.split()[0]  # 提取第一项
+            result = voc12.datasetloader.mapper_img_to_path_dic_based(first_col)  # 调用函数
+            f.write(result + "\n")  # 写入文件
+
