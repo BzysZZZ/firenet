@@ -86,7 +86,8 @@ def run(args):
                                                                 resize_long=(320, 640), hor_flip=True,
                                                                 crop_size=512, crop_method="random", cutout=128)
     """
-    train_dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF(args.train_list, root_path=args.voc12_root)
+    # train_dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF(args.train_list, root_path=args.voc12_root)
+    train_dataset=voc12.datasetloader.MultiTemporalDataset("E:/DWSLNet-main/voc12/train_mul_re.txt",mode=10)
 
     train_data_loader = DataLoader(train_dataset, batch_size=args.lb_batch_size,
                                    shuffle=True, pin_memory=False, num_workers=args.num_workers, drop_last=True)
@@ -95,7 +96,9 @@ def run(args):
     # 验证数据集
     # val_dataset = voc12.dataloader.VOC12ClassificationDataset(args.val_list, voc12_root=args.voc12_root,
     #                                                           crop_size=512)
-    val_dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF(args.val_list, root_path=args.voc12_root)
+    # val_dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF(args.val_list, root_path=args.voc12_root)
+    val_dataset=voc12.datasetloader.MultiTemporalDataset("E:/DWSLNet-main/voc12/val_mul_re.txt",mode=10)
+
 
     val_data_loader = DataLoader(val_dataset, batch_size=args.lb_batch_size,
                                  shuffle=False, pin_memory=False, num_workers=args.num_workers, drop_last=True)
@@ -156,7 +159,6 @@ def run(args):
                       'lr: %.7f' % (optimizer.param_groups[0]['lr']),
                       'etc:%s' % (timer.str_estimated_complete()), flush=True)
 
-
         else:
             # 计算当前epoch的平均训练损失并保存
             avg_epoch_train_loss = sum(epoch_train_losses) / len(epoch_train_losses)
@@ -168,7 +170,7 @@ def run(args):
             timer.reset_stage()
 
     # 保存训练完成后模型权重
-    torch.save(model.module.state_dict(), 'sess/lb_branch' + '.pth')
+    torch.save(model.module.state_dict(), 'dict/lb_branch' + '.pth')
     # 清空GPU缓存
     torch.cuda.empty_cache()
 

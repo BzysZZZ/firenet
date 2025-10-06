@@ -120,11 +120,13 @@ def run(args):
         return model
 
     # 使用示例
-    model = load_pretrained_with_branch_mapping(model, 'sess/lb_branch.pth')
+    model = load_pretrained_with_branch_mapping(model, 'dict/lb_branch.pth')
 
 
-    train_dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF(args.train_list,
-                                                                              root_path=args.voc12_root)
+    # train_dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF(args.train_list,
+    #                                                                          root_path=args.voc12_root)
+
+    train_dataset=voc12.datasetloader.MultiTemporalDataset('E:/DWSLNet-main/voc12/train_mul_re.txt',mode=10)
     # train_dataset = voc12.dataloader.VOC12ClassificationDataset(args.train_list, voc12_root=args.voc12_root,
     #                                                            resize_long=(320, 640), hor_flip=True,
     #                                                            crop_size=512, crop_method="random")
@@ -134,7 +136,8 @@ def run(args):
 
     # val_dataset = voc12.dataloader.VOC12ClassificationDataset(args.val_list, voc12_root=args.voc12_root,
     #                                                          crop_size=512)
-    val_dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF(args.val_list, root_path=args.voc12_root)
+    # val_dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF(args.val_list, root_path=args.voc12_root)
+    val_dataset=voc12.datasetloader.MultiTemporalDataset('E:/DWSLNet-main/voc12/val_mul_re.txt',mode=10)
     val_data_loader = DataLoader(val_dataset, batch_size=args.arb_batch_size,
                                  shuffle=False, num_workers=args.num_workers, pin_memory=False, drop_last=True)
 
@@ -214,5 +217,5 @@ def run(args):
     plt.xlabel('Iterations')
     plt.ylabel('Loss')
     plt.legend()
-    plt.savefig('loss_curve_0001_150.png')
+    plt.savefig('loss_arb_0001_150.png')
     plt.close()

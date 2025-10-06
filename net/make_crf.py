@@ -113,12 +113,12 @@ def normalize_band(band):
     else:
         return np.zeros_like(band)
 
-"""
+
 if __name__ == '__main__':
     # 配置路径
     txt_file = 'E:/DWSLNet-main/voc12/label_1.txt'
     input_dir = r"F:/DWSLNet-main/result/cam"         # 存放npz
-    output_dir = r"F:/DWSLNet-main/result/crf2/diff_nbr_cam_fuse_net_norm"
+    output_dir = r"F:/DWSLNet-main/result/crf2/test_diff_nbr_cam"
     os.makedirs(output_dir, exist_ok=True)
 
     # 加载数据集
@@ -126,6 +126,82 @@ if __name__ == '__main__':
     print(len(dataset))
 
     for sample in tqdm(dataset, desc="CRF Processing", unit="img"):
+        name = sample['name']  # loc8_000002
+        raw_img = sample['raw_img']
+        img_red = raw_img[3]
+        img_nir = raw_img[7]
+        # 前面使用的是RED,SWIR,NIR
+
+        # swir
+        name = voc12.datasetloader.mapper_path_to_img_dict_based(name)
+        # swir = sample['swir']
+        swir = sample['raw_swir']
+        pre_swir = sample['pre_swir']
+        diff_swir = swir - pre_swir
+        img_nbr = (img_nir - swir) / (img_nir + swir + 1e-6)
+
+        # 拼接成仿RGB
+
+        # 对应npz文件
+        cam_file = os.path.join(input_dir, f"{name}_fuse_net.npz")
+        if not os.path.exists(cam_file):
+            print(f"Warning: {cam_file} not found, skipped.")
+
+        # 加载cam
+        data = np.load(cam_file)
+        cam1 = data['stage1']  # cls分支
+        cam2 = data['stage2']  # diff分支
+
+        cam1 = cam1.squeeze()
+        cam2 = cam2.squeeze()
+
+        for cam, suffix in zip([cam1, cam2], ["cls", "diff"]):
+            # Otsu 阈值法
+
+            # diff_swir_norm = normalize_band(diff_swir)
+            # img_nbr_norm = normalize_band(img_nbr)
+
+            img_for_crf = np.stack([diff_swir, img_nbr, cam], axis=-1)
+            #-----------------------
+
+            img_min,img_max=img_for_crf.min(),img_for_crf.max()
+            if img_max>img_min:
+                img_for_crf = (255 * (img_for_crf - img_min) / (img_max - img_min)).astype(np.uint8)
+            else:
+                img_for_crf = np.zeros_like(img_for_crf, dtype=np.uint8)
+
+            #-----------------------
+
+
+            # img_min, img_max = img_for_crf.min(), img_for_crf.max()
+            # if img_max > img_min:  # 避免除0
+            #     img_for_crf = (255 * (img_for_crf - img_min) / (img_max - img_min)).astype(np.uint8)
+            # else:
+            #     img_for_crf = np.zeros_like(img_for_crf, dtype=np.uint8)
+
+            # cam_uint8 = (cam * 255).astype(np.uint8)
+            # otsu_thr, otsu_img = cv2.threshold(cam_uint8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+
+            # init_labels=(otsu_img>0).astype(np.uint8)
+            init_labels = (cam > 0.44).astype(np.uint8)
+
+
+            # CRF推理
+            refined = crf_inference_label_for_fuse(img_for_crf, init_labels, t=10, n_labels=2)
+
+            # 保存
+            refined_binary = (refined * 255).astype(np.uint8)
+            save_path = os.path.join(output_dir, f"{name}_{suffix}_half.png")
+            Image.fromarray(refined_binary).save(save_path)
+
+def arg():
+    # diff_nbr_cam
+    output_dir = r"F:/DWSLNet-main/result/crf2/diff_nbr_cam"
+    # swir_nbr_cam
+    output_dir = r"F:/DWSLNet-main/result/crf2/swir_nbr_cam"
+    # swir_red_nir
+    output_dir = r"F:/DWSLNet-main/result/crf2/swir_red_nir"
+
 
 """
 if __name__ == '__main__':
@@ -188,14 +264,11 @@ if __name__ == '__main__':
         img_nbr_norm = normalize_band(img_nbr)
 
         img_for_crf = np.stack([diff_swir_norm, img_nbr_norm, cam], axis=-1).astype(np.uint8)
-        img_for_crf_vis=
-        """
-        img_min, img_max = img_for_crf.min(), img_for_crf.max()
-        if img_max > img_min:  # 避免除0
-            img_for_crf = (255 * (img_for_crf - img_min) / (img_max - img_min)).astype(np.uint8)
-        else:
-            img_for_crf = np.zeros_like(img_for_crf, dtype=np.uint8)
-        """
+        # img_min, img_max = img_for_crf.min(), img_for_crf.max()
+        # if img_max > img_min:  # 避免除0
+        #    img_for_crf = (255 * (img_for_crf - img_min) / (img_max - img_min)).astype(np.uint8)
+        # else:
+        #     img_for_crf = np.zeros_like(img_for_crf, dtype=np.uint8)
         # cam_uint8 = (cam * 255).astype(np.uint8)
         # otsu_thr, otsu_img = cv2.threshold(cam_uint8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
 
@@ -209,3 +282,4 @@ if __name__ == '__main__':
         refined_binary = (refined * 255).astype(np.uint8)
         save_path = os.path.join(output_dir, f"{name}_{suffix}_otsu.png")
         Image.fromarray(refined_binary).save(save_path)
+"""
