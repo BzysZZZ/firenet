@@ -610,7 +610,7 @@ def validate(model, data_loader):
 
 def fun():
     dataset = voc12.datasetloader.MultiTemporalDataset("E:/DWSLNet-main/voc12/label_1.txt",mode=9)
-    sample = dataset[1645]
+    sample = dataset[1567]
     model = fuse_net()
     model.load_state_dict(torch.load("E:/DWSLNet-main/dict/multi_temp_backbone3.pth"), strict=False)
     raw_img = sample['raw_img']

@@ -52,8 +52,8 @@ if __name__ == '__main__':
     parser.add_argument("--lb_learning_rate", default=0.0025, type=float)  # original: 0.0002
 
     parser.add_argument("--arb_batch_size", default=32, type=int)
-    parser.add_argument("--arb_num_epoches", default=200, type=int)
-    parser.add_argument("--arb_learning_rate", default=0.005, type=float)  # original: 0.02
+    parser.add_argument("--arb_num_epoches", default=100, type=int)
+    parser.add_argument("--arb_learning_rate", default=0.0001, type=float)  # original: 0.02
 
     parser.add_argument("--cam_weight_decay", default=1e-4, type=float)
     parser.add_argument("--cam_eval_thres", default=0.20, type=float)
