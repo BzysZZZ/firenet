@@ -366,13 +366,13 @@ import torch
 def visualize_results(raw_img, raw_pre, stages1, stages2):
     """
     显示第10波段的 pre、post、diff 以及 Stage1/2 的中间 CAM 特征图
-
     参数:
         raw_img: 后时相原图，形状为 [C,H,W] 或 [1,C,H,W]
         raw_pre: 前时相原图，形状为 [C,H,W] 或 [1,C,H,W]
         stages1: list of 4 CAM 特征图
         stages2: list of 4 CAM 特征图
     """
+
 
     def to_numpy(x):
         if isinstance(x, torch.Tensor):
@@ -610,7 +610,7 @@ def validate(model, data_loader):
 
 def fun():
     dataset = voc12.datasetloader.MultiTemporalDataset("E:/DWSLNet-main/voc12/label_1.txt",mode=9)
-    sample = dataset[1567]
+    sample = dataset[0]
     model = fuse_net()
     model.load_state_dict(torch.load("E:/DWSLNet-main/dict/multi_temp_backbone3.pth"), strict=False)
     raw_img = sample['raw_img']
