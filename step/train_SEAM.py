@@ -22,6 +22,8 @@ import torch.nn.functional as F  # PyTorch函数库
 import matplotlib.pyplot as plt
 # 设置matplotlib为非交互式后端
 plt.switch_backend('Agg')
+# 从train_MWGM导入F1分数计算相关函数
+from step.train_MWGM import print_confusion_matrix
 
 
 def worker_init_fn(worker_id):
@@ -61,6 +63,24 @@ def max_onehot(x):
     x[:,1:,:,:][x[:,1:,:,:] != x_max] = 0  # 将非最大值位置置0
     return x
 
+def compute_confusion_matrix(preds, labels):
+    """
+    输入:
+        preds: 预测值，形状为 [batch_size]（0或1）
+        labels: 真实值，形状为 [batch_size]（0或1）
+    输出:
+        confusion_matrix: [[TN, FP], [FN, TP]]
+    """
+    pred_class = preds  # 直接使用一维预测结果
+    true_class = labels.squeeze()
+
+    tn = ((pred_class == 0) & (true_class == 0)).sum().item()
+    fp = ((pred_class == 1) & (true_class == 0)).sum().item()
+    fn = ((pred_class == 0) & (true_class == 1)).sum().item()
+    tp = ((pred_class == 1) & (true_class == 1)).sum().item()
+
+    return [[tn, fp], [fn, tp]]
+
 def validate(model, data_loader):
     """
     验证模型在数据集上的性能
@@ -69,7 +89,8 @@ def validate(model, data_loader):
         model: 要验证的模型
         data_loader: 验证数据加载器
     返回:
-        平均验证损失
+        val_loss: 平均验证损失
+        val_f1: 验证集的F1分数
     """
     print('validating ... ', flush=True, end='')
 
@@ -78,6 +99,10 @@ def validate(model, data_loader):
 
     # 设定为评估模式，不计算梯度
     model.eval()
+    
+    # 用于存储预测结果和真实标签，以便计算F1分数
+    all_preds = []
+    all_labels = []
 
     with torch.no_grad():  # 关闭梯度计算，提高推理速度
         for pack in data_loader:
@@ -90,22 +115,29 @@ def validate(model, data_loader):
             # 获取图像尺寸和标签
             N,C,H,W = img1.size()
             label = pack['label']  # 获取类别标签
+            # 保存标签用于F1计算
+            all_labels.append(label.cpu())
+            
             bg_score = torch.ones((N,1))  # 创建背景类标签
-            label = torch.cat((bg_score, label), dim=1)  # 将背景类添加到标签前
+            label_with_bg = torch.cat((bg_score, label), dim=1)  # 将背景类添加到标签前
             # 转换标签形状并移至GPU
-            label = label.cuda(non_blocking=True).unsqueeze(2).unsqueeze(3)
+            label_with_bg = label_with_bg.cuda(non_blocking=True).unsqueeze(2).unsqueeze(3)
 
             # 通过模型处理原始尺寸图像，获取类激活图(CAM)和反转类激活图(CAM_RV)
             cam1, cam_rv1 = model(img1)
             
             # 计算分类损失
             label1 = F.adaptive_avg_pool2d(cam1, (1,1))  # 对CAM进行全局平均池化得到分类分数
+            # 获取预测结果用于F1计算
+            pred = torch.sigmoid(label1[:,1:,:,:].squeeze()) > 0.5
+            all_preds.append(pred.cpu().long())
+            
             # 计算反转图的最小池化损失
-            loss_rvmin1 = adaptive_min_pooling_loss((cam_rv1*label)[:,1:,:,:])
+            loss_rvmin1 = adaptive_min_pooling_loss((cam_rv1*label_with_bg)[:,1:,:,:])
             
             # 对CAM和反转图进行缩放并应用标签掩码
-            cam1 = F.interpolate(visualization.max_norm(cam1), scale_factor=scale_factor, mode='bilinear', align_corners=True)*label
-            cam_rv1 = F.interpolate(visualization.max_norm(cam_rv1), scale_factor=scale_factor, mode='bilinear', align_corners=True)*label
+            cam1 = F.interpolate(visualization.max_norm(cam1), scale_factor=scale_factor, mode='bilinear', align_corners=True)*label_with_bg
+            cam_rv1 = F.interpolate(visualization.max_norm(cam_rv1), scale_factor=scale_factor, mode='bilinear', align_corners=True)*label_with_bg
 
             # 通过模型处理缩放后的图像，获取类激活图和反转类激活图
             cam2, cam_rv2 = model(img2)
@@ -113,15 +145,15 @@ def validate(model, data_loader):
             # 计算分类损失
             label2 = F.adaptive_avg_pool2d(cam2, (1,1))
             # 计算反转图的最小池化损失
-            loss_rvmin2 = adaptive_min_pooling_loss((cam_rv2*label)[:,1:,:,:])
+            loss_rvmin2 = adaptive_min_pooling_loss((cam_rv2*label_with_bg)[:,1:,:,:])
             
             # 对CAM和反转图应用标签掩码
-            cam2 = visualization.max_norm(cam2)*label
-            cam_rv2 = visualization.max_norm(cam_rv2)*label
+            cam2 = visualization.max_norm(cam2)*label_with_bg
+            cam_rv2 = visualization.max_norm(cam_rv2)*label_with_bg
 
             # 计算原始尺寸和缩放尺寸图像的多标签分类损失
-            loss_cls1 = F.multilabel_soft_margin_loss(label1[:,1:,:,:], label[:,1:,:,:])
-            loss_cls2 = F.multilabel_soft_margin_loss(label2[:,1:,:,:], label[:,1:,:,:])
+            loss_cls1 = F.multilabel_soft_margin_loss(label1[:,1:,:,:], label_with_bg[:,1:,:,:])
+            loss_cls2 = F.multilabel_soft_margin_loss(label2[:,1:,:,:], label_with_bg[:,1:,:,:])
 
             # 获取缩放后CAM的尺寸
             ns,cs,hs,ws = cam2.size()
@@ -156,10 +188,19 @@ def validate(model, data_loader):
 
     model.train()  # 恢复成训练模式
 
+    # 计算F1分数
+    all_preds = torch.cat(all_preds, dim=0).flatten()
+    all_labels = torch.cat(all_labels, dim=0).flatten()
+    conf_matrix = compute_confusion_matrix(all_preds, all_labels)
+    
+    # 打印混淆矩阵和F1分数
+    val_f1 = print_confusion_matrix(conf_matrix)
+    
+    # 获取平均验证损失
     val_loss = val_loss_meter.pop('loss')  # 获取平均验证损失
     print('loss: %.4f' % val_loss)
     
-    return val_loss
+    return val_loss, val_f1
 
 if __name__ == '__main__':
     """
@@ -169,7 +210,7 @@ if __name__ == '__main__':
     # 配置命令行参数
     parser = argparse.ArgumentParser()
     parser.add_argument("--batch_size", default=32, type=int, help="训练批次大小")
-    parser.add_argument("--max_epoches", default=150, type=int, help="最大训练轮数")
+    parser.add_argument("--max_epoches", default=200, type=int, help="最大训练轮数")
     parser.add_argument("--network", default="net.resnet38_SEAM", type=str, help="使用的网络模型")
     parser.add_argument("--lr", default=0.001, type=float, help="学习率")
     parser.add_argument("--num_workers", default=8, type=int, help="数据加载的线程数")
@@ -264,6 +305,11 @@ if __name__ == '__main__':
     # 初始化损失记录列表
     train_losses = []
     val_losses = []
+    # 初始化F1分数记录列表
+    val_f1_scores = []
+    # 初始化最高F1分数和对应的epoch
+    best_val_f1 = 0.0
+    best_val_epoch = 0
     # 开始训练循环(按轮次)
     for ep in range(args.max_epoches):
         # 每个epoch开始时，初始化用于记录该轮训练损失的计量器
@@ -393,11 +439,21 @@ if __name__ == '__main__':
             tblogger.add_scalar('train_loss_epoch', avg_epoch_loss, ep+1)
             
             # 在验证集上评估模型性能
-            val_loss = validate(model, val_data_loader)
+            val_loss, val_f1 = validate(model, val_data_loader)
             val_losses.append(val_loss)
+            val_f1_scores.append(val_f1)
             
-            # 将验证损失写入Tensorboard
+            # 将验证损失和F1分数写入Tensorboard
             tblogger.add_scalar('val_loss', val_loss, ep+1)
+            tblogger.add_scalar('val_f1', val_f1, ep+1)
+            
+            # 更新最佳验证F1分数和对应的epoch
+            if val_f1 > best_val_f1:
+                best_val_f1 = val_f1
+                best_val_epoch = ep + 1  # +1是因为ep从0开始
+                # 保存最佳模型权重
+                torch.save(model.module.state_dict(), args.session_name + '_best_f1.pth')
+                print(f'新的最佳F1分数: {best_val_f1:.4f}，已保存模型权重')
             
             # 每轮更新损失图像
             plt.figure()
@@ -410,11 +466,38 @@ if __name__ == '__main__':
             plt.savefig(args.session_name + '_loss.png')
             plt.close()
             
+            # 每轮更新F1分数图像
+            plt.figure(figsize=(10, 6))
+            plt.plot(range(1, ep+2), val_f1_scores, 'g*-', linewidth=2, markersize=8)
+            plt.title('Validation F1 Score', fontsize=14)
+            plt.xlabel('Epochs', fontsize=12)
+            plt.ylabel('F1 Score', fontsize=12)
+            plt.grid(True, linestyle='--', alpha=0.7)
+            plt.ylim(0, 1)
+            plt.axhline(y=best_val_f1, color='r', linestyle='--', label=f'Best F1: {best_val_f1:.4f}')
+            plt.axvline(x=best_val_epoch, color='r', linestyle=':', label=f'Epoch: {best_val_epoch}')
+            plt.legend(fontsize=10)
+            plt.tight_layout()
+            plt.savefig(args.session_name + '_f1.png', dpi=300, bbox_inches='tight')
+            plt.close()
+            
             # 打印空行并重置阶段计时器
             print('')
             timer.reset_stage()
 
-    # 训练完成后，保存模型权重
-    torch.save(model.module.state_dict(), args.session_name + '.pth')
+    # 训练完成后，保存最终模型权重
+    torch.save(model.module.state_dict(), args.session_name + '_final.pth')
+    
+    # 记录训练信息
+    with open('train_log.txt', 'a') as f:
+        f.write(f"SEAM模型训练\n")
+        f.write(f"初始学习率: {args.lr}\n")
+        f.write(f"总Epoch数: {args.max_epoches}\n")
+        f.write(f"最高F1分数: {best_val_f1:.4f}\n")
+        f.write(f"达到最高F1分数的Epoch: {best_val_epoch}\n")
+        f.write("-" * 50 + "\n")  # 添加分隔线，方便查看多次训练记录
+    
+    # 清空GPU缓存
+    torch.cuda.empty_cache()
 
          

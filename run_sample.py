@@ -83,6 +83,7 @@ if __name__ == '__main__':
     parser.add_argument("--sem_seg_bg_thres", default=0.4)
 
     # Output Path
+    parser.add_argument("--output_dir",default="F:/DWSLNet-main/result/crf2/test_diff_nbr_cam/DWSLNet")
 
     parser.add_argument("--log_name", default="sample_train_eval", type=str)
     parser.add_argument("--unbalance_weight", default="sess/resnet18_unbalance", type=str)
@@ -97,8 +98,8 @@ if __name__ == '__main__':
     # Step
     parser.add_argument("--train_lb_pass", type=str2bool, default=False)
     parser.add_argument("--eval_lb_cam", type=str2bool, default=False)
-    parser.add_argument("--train_arb_pass", type=str2bool, default=True)
-    parser.add_argument("--make_cam_pass", type=str2bool, default=False)
+    parser.add_argument("--train_arb_pass", type=str2bool, default=False)
+    parser.add_argument("--make_cam_pass", type=str2bool, default=True)
     parser.add_argument("--eval_cam_pass", type=str2bool, default=False)
     parser.add_argument("--cam_to_ir_label_pass", type=str2bool, default=False)
     parser.add_argument("--train_irn_pass", type=str2bool, default=False)

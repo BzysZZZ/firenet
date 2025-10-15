@@ -8,7 +8,7 @@ from misc import pyutils, torchutils, imutils
 from apex import amp
 import numpy as np
 import matplotlib.pyplot as plt
-from .loss_function import LossFunction, BCEDiceLoss, threshold_guided_loss
+from loss_function import LossFunction, BCEDiceLoss, threshold_guided_loss
 import cv2
 
 train_losses = {'loss1': [], 'loss_cps': [], 'loss': []}

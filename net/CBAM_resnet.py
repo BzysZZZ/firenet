@@ -10,7 +10,7 @@ from apex import amp
 import argparse
 import numpy as np
 import matplotlib.pyplot as plt
-from .loss_function import LossFunction, BCEDiceLoss,FireNetLoss
+from loss_function import LossFunction, BCEDiceLoss,FireNetLoss
 from copy import deepcopy
 from torchvision.transforms import Resize
 

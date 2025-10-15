@@ -8,7 +8,7 @@ from misc import pyutils, torchutils, imutils
 from apex import amp
 import numpy as np
 import matplotlib.pyplot as plt
-from loss_function import LossFunction, BCEDiceLoss
+# from loss_function import LossFunction, BCEDiceLoss
 from voc12 import resnet50_3
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -610,7 +610,7 @@ def validate(model, data_loader):
 
 def fun():
     dataset = voc12.datasetloader.MultiTemporalDataset("E:/DWSLNet-main/voc12/label_1.txt",mode=9)
-    sample = dataset[0]
+    sample = dataset[1170]
     model = fuse_net()
     model.load_state_dict(torch.load("E:/DWSLNet-main/dict/multi_temp_backbone3.pth"), strict=False)
     raw_img = sample['raw_img']
