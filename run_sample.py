@@ -52,8 +52,8 @@ if __name__ == '__main__':
     parser.add_argument("--lb_learning_rate", default=0.0025, type=float)  # original: 0.0002
 
     parser.add_argument("--arb_batch_size", default=32, type=int)
-    parser.add_argument("--arb_num_epoches", default=100, type=int)
-    parser.add_argument("--arb_learning_rate", default=0.0001, type=float)  # original: 0.02
+    parser.add_argument("--arb_num_epoches", default=150, type=int)
+    parser.add_argument("--arb_learning_rate", default=0.001, type=float)  # original: 0.02
 
     parser.add_argument("--cam_weight_decay", default=1e-4, type=float)
     parser.add_argument("--cam_eval_thres", default=0.20, type=float)
@@ -99,7 +99,7 @@ if __name__ == '__main__':
     parser.add_argument("--train_lb_pass", type=str2bool, default=False)
     parser.add_argument("--eval_lb_cam", type=str2bool, default=False)
     parser.add_argument("--train_arb_pass", type=str2bool, default=False)
-    parser.add_argument("--make_cam_pass", type=str2bool, default=True)
+    parser.add_argument("--make_cam_pass", type=str2bool, default=False)
     parser.add_argument("--eval_cam_pass", type=str2bool, default=False)
     parser.add_argument("--cam_to_ir_label_pass", type=str2bool, default=False)
     parser.add_argument("--train_irn_pass", type=str2bool, default=False)
@@ -107,7 +107,7 @@ if __name__ == '__main__':
     parser.add_argument("--eval_ins_seg_pass", type=str2bool, default=False)
     parser.add_argument("--make_sem_seg_pass", type=str2bool, default=False)
     parser.add_argument("--eval_sem_seg_pass", type=str2bool, default=False)
-    parser.add_argument("--train_MWGM", type=str2bool, default=False)
+    parser.add_argument("--train_MWGM", type=str2bool, default=True)
     parser.add_argument("--make_MWGM_cam_pass", type=str2bool, default=False)
     parser.add_argument("--train_mul_net", type=str2bool, default=False)
 

@@ -141,13 +141,11 @@ def run(args):
     #for params in model.classifier2.parameters():
     #    params.requires_grad = False
 
-    train_dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF('voc12/train_mul_re.txt',
-                                                                              root_path=args.voc12_root)
+    train_dataset = voc12.datasetloader.MultiTemporalDataset('voc12/train_mul_re.txt')
     train_data_loader = DataLoader(train_dataset, batch_size=args.arb_batch_size, shuffle=True, pin_memory=True,
                                    num_workers=8, persistent_workers=True, prefetch_factor=4, drop_last=True)
     max_step = (len(train_dataset) // args.arb_batch_size) * args.arb_num_epoches
-    val_dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF('voc12/val_mul_re.txt',
-                                                                            root_path=args.voc12_root)
+    val_dataset = voc12.datasetloader.MultiTemporalDataset('voc12/val_mul_re.txt')
 
     val_data_loader = DataLoader(val_dataset, batch_size=args.arb_batch_size,
                                  shuffle=False, pin_memory=True, num_workers=8, drop_last=True)
@@ -195,6 +193,7 @@ def run(args):
         for step, pack in enumerate(train_data_loader):  # 迭代每个批次
             img = pack['img'].cuda()
             label = pack['label'].cuda(non_blocking=True)
+            swir=pack['swir'].cuda()
 
             model.zero_grad()  # 清空模型的梯度
 
@@ -252,7 +251,7 @@ def run(args):
             timer.reset_stage()
 
     # 保存训练完成后模型权重
-    torch.save(model.module.state_dict(), 'sess/raw_classifier_101.pth')
+    torch.save(model.module.state_dict(), 'dict/water_cam.pth')
 
     # 将训练信息写入日志文件
     with open('train_log.txt', 'a') as f:
@@ -274,7 +273,7 @@ def run(args):
     plt.xlabel('Epochs')
     plt.ylabel('Loss')
     plt.legend()
-    plt.savefig('raw_net_loss.png')
+    plt.savefig('water_cam.png')
     plt.close()
 
     plt.figure(figsize=(10, 6))
@@ -288,5 +287,5 @@ def run(args):
     plt.axvline(x=best_val_epoch, color='r', linestyle=':', label=f'Epoch: {best_val_epoch}')
     plt.legend(fontsize=10)
     plt.tight_layout()
-    plt.savefig('multi_label_main_f1_101.png', dpi=300, bbox_inches='tight')
+    plt.savefig('water_cam.png', dpi=300, bbox_inches='tight')
     plt.close()

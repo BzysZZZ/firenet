@@ -116,14 +116,16 @@ class MWGM_GradCAM(MWGM_Net):
             self.hooks.append(stage.register_forward_hook(_store_features_hook))
             self.hooks.append(stage.register_backward_hook(_store_grads_hook))
 
-    def forward_features(self, x):
-        """提取所有阶段的特征并应用物理引导"""
+    """
+    def forward_features(self, x,y):
+        
         # 清除之前的特征
         self.feature_maps = []
 
         # 提取SWIR通道
         x_swir = x[:, -1:, :, :]  # 取第10通道作为物理引导
-        swir_weights = self.generate_swir_weights(x_swir.squeeze(1).unsqueeze(1))
+        # swir_weights = self.generate_swir_weights(x_swir.squeeze(1).unsqueeze(1))
+        swir_weights=y
 
         # 多级特征提取
         guided_features = []
@@ -155,7 +157,7 @@ class MWGM_GradCAM(MWGM_Net):
         guided_features.append(guided_feat)
 
         return guided_features, x
-
+    """
     def forward(self, x):
         """前向传播"""
         # 注册钩子
