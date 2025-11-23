@@ -1,14 +1,14 @@
 import torch.nn as nn
 import torch.nn.functional as F
-from net import resnet50
+from net.resnet import resnet50
 import voc12.datasetloader
 import torch
 from torch.utils.data import DataLoader
-from misc import pyutils, torchutils, imutils
+from misc import pyutils, torchutils
 from apex import amp
 import numpy as np
 import matplotlib.pyplot as plt
-from net.loss_function import LossFunction, BCEDiceLoss, threshold_guided_loss
+from net.loss_function import LossFunction, BCEDiceLoss
 
 train_losses = {'loss1': [], 'loss_cps': [], 'loss': []}
 val_losses = {'loss': [], 'loss1': [], 'loss_cps': []}
@@ -481,7 +481,6 @@ def validate(model, data_loader):
 
 def visualize_stage_cams():
     from net.CBAM_resnet import visualize_heatmaps
-    from net.fire_detecti_net import FDN_net
     dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF('E:/DWSLNet-main/voc12/label_1.txt')
     sample = dataset[1410]
     model = Five_Indices_net()

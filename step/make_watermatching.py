@@ -1,5 +1,4 @@
 from voc12.datasetloader import MultiTemporalDataset
-from net.resnet50 import resnet50
 import torch
 from torch.utils.data import DataLoader
 from net.mutitemp_net import Base_net

@@ -3,10 +3,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 import matplotlib.pyplot as plt
-from tqdm import tqdm
-from net import resnet50
-import numpy as np
-from misc import pyutils, torchutils, imutils
+from net.resnet import resnet50
+from misc import pyutils
 from voc12.datasetloader import MultispectralClassificationDatasetMSF
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

@@ -1,9 +1,8 @@
-import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
 from misc import torchutils
-from net import resnet50
+from net.resnet import resnet50
 
 
 class Net(nn.Module):

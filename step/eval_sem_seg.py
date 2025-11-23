@@ -1,11 +1,14 @@
+"""
+    该代码是早期使用四分标签和多物理指数的实验代码，现已废弃
+"""
+
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import voc12.datasetloader
 from misc import torchutils
-from net import resnet50
+from net.resnet import resnet50
 from torchvision import transforms
 
 

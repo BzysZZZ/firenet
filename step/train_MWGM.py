@@ -273,7 +273,7 @@ def run(args):
     plt.xlabel('Epochs')
     plt.ylabel('Loss')
     plt.legend()
-    plt.savefig('water_cam.png')
+    plt.savefig('water_cam_loss.png')
     plt.close()
 
     plt.figure(figsize=(10, 6))

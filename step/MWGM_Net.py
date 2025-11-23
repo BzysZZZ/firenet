@@ -2,9 +2,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import voc12.datasetloader
 from misc import torchutils
-from net import resnet50
+from net.resnet import resnet50
 
 
 class MWGM_Net(nn.Module):
@@ -74,10 +73,6 @@ class MWGM_Net(nn.Module):
 
     def trainable_parameters(self):
         return (list(self.backbone.parameters()), list(self.newly_added.parameters()))
-
-
-import numpy as np
-import os
 
 
 class MWGM_GradCAM(MWGM_Net):
@@ -176,8 +171,7 @@ class MWGM_GradCAM(MWGM_Net):
         x = self.classifier(x)  # [B,1,1,1]
 
 
-        # return x.view(-1, 2)
-        return x,x_feat
+        return x
 
     def generate_gradcam(self, x):
         """

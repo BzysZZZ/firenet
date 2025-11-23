@@ -1,18 +1,15 @@
 import torch.nn as nn
 import torch.nn.functional as F
-from misc import torchutils
-from net import resnet50
+from net.resnet import resnet50
 import voc12.datasetloader
 import torch
 from torch.utils.data import DataLoader
 from misc import pyutils, torchutils, imutils
 from apex import amp
-import argparse
 import numpy as np
 import matplotlib.pyplot as plt
-from loss_function import LossFunction, BCEDiceLoss,FireNetLoss
+from loss_function import BCEDiceLoss,FireNetLoss
 from copy import deepcopy
-from torchvision.transforms import Resize
 
 train_losses = {'loss1': [], 'losscps': []}
 val_losses = {'loss': [], 'loss1': [], 'losscps': []}

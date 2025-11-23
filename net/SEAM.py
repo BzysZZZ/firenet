@@ -4,10 +4,9 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torchvision import models
 from tqdm import tqdm
 
-from net import resnet50
+from net.resnet import resnet50
 from voc12.datasetloader import MultispectralClassificationDatasetMSF
 import matplotlib.pyplot as plt
 from torch.utils.data import DataLoader
@@ -312,6 +311,7 @@ def visualize_cam(mode='online', pth_path=None, img_list=None, npy_paths=None, i
         ax.axis('off')
 
     plt.tight_layout()
+    save_path='seam.png'
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.show()
     plt.close()
@@ -386,6 +386,7 @@ if __name__ == '__main__':
         print(f'轮次 {ep + 1} 训练损失: {avg_train_loss:.4f}')
 
         # 验证
+
         avg_val_loss = validate(model, val_dataloader, device, lambda_eq)
         val_losses.append(avg_val_loss)
         print(f'轮次 {ep + 1} 验证损失: {avg_val_loss:.4f}')

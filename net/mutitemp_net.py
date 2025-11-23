@@ -1,13 +1,11 @@
 import torch.nn as nn
 import torch.nn.functional as F
-from net import resnet50
+from net.resnet import resnet50
 import voc12.datasetloader
 import torch
 from torch.utils.data import DataLoader
-from misc import pyutils, torchutils, imutils
+from misc import pyutils, torchutils
 from apex import amp
-import numpy as np
-import matplotlib.pyplot as plt
 # from loss_function import LossFunction, BCEDiceLoss
 from voc12 import resnet50_3
 
@@ -358,11 +356,6 @@ class fuse_net(nn.Module):
         return stages1, stages2
 
 
-import matplotlib.pyplot as plt
-import numpy as np
-import torch
-
-
 def visualize_results(raw_img, raw_pre, stages1, stages2):
     """
     显示第10波段的 pre、post、diff 以及 Stage1/2 的中间 CAM 特征图
@@ -610,7 +603,7 @@ def validate(model, data_loader):
 
 def fun():
     dataset = voc12.datasetloader.MultiTemporalDataset("E:/DWSLNet-main/voc12/label_1.txt",mode=9)
-    sample = dataset[1170]
+    sample = dataset[2063]
     model = fuse_net()
     model.load_state_dict(torch.load("E:/DWSLNet-main/dict/multi_temp_backbone3.pth"), strict=False)
     raw_img = sample['raw_img']

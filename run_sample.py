@@ -99,7 +99,7 @@ if __name__ == '__main__':
     parser.add_argument("--train_lb_pass", type=str2bool, default=False)
     parser.add_argument("--eval_lb_cam", type=str2bool, default=False)
     parser.add_argument("--train_arb_pass", type=str2bool, default=False)
-    parser.add_argument("--make_cam_pass", type=str2bool, default=False)
+    parser.add_argument("--make_cam_pass", type=str2bool, default=True)
     parser.add_argument("--eval_cam_pass", type=str2bool, default=False)
     parser.add_argument("--cam_to_ir_label_pass", type=str2bool, default=False)
     parser.add_argument("--train_irn_pass", type=str2bool, default=False)
@@ -107,8 +107,8 @@ if __name__ == '__main__':
     parser.add_argument("--eval_ins_seg_pass", type=str2bool, default=False)
     parser.add_argument("--make_sem_seg_pass", type=str2bool, default=False)
     parser.add_argument("--eval_sem_seg_pass", type=str2bool, default=False)
-    parser.add_argument("--train_MWGM", type=str2bool, default=True)
-    parser.add_argument("--make_MWGM_cam_pass", type=str2bool, default=False)
+    parser.add_argument("--train_MWGM", type=str2bool, default=False)
+    parser.add_argument("--make_water_cam_pass", type=str2bool, default=False)
     parser.add_argument("--train_mul_net", type=str2bool, default=False)
 
     args = parser.parse_args()
@@ -160,7 +160,7 @@ if __name__ == '__main__':
         timer = pyutils.Timer('step.train_MWGM:')
         step.train_MWGM.run(args)
 
-    if args.make_MWGM_cam_pass is True:
+    if args.make_water_cam_pass is True:
         import step.make_MWGM_cam
 
         timer = pyutils.Timer('step.make_MWGM_cam:')

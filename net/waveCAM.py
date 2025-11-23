@@ -1,16 +1,10 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.utils.data import DataLoader
-import matplotlib.pyplot as plt
-from tqdm import tqdm
-from net import resnet50
-import numpy as np
-from misc import pyutils, torchutils, imutils
-from voc12.datasetloader import MultispectralClassificationDatasetMSF
+from net.resnet import resnet50
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-from apex import amp
+
 
 class Base_net(nn.Module):
     """基于 ResNet-50 的自定义骨干网络"""
@@ -64,7 +58,6 @@ class Base_net(nn.Module):
 
 
 import pywt
-import numpy as np
 from torchvision.models import resnet50
 
 

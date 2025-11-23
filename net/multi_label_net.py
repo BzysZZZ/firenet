@@ -1,11 +1,13 @@
-import numpy as np
+"""
+    使用细化标签
+"""
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import voc12.datasetloader
 from misc import torchutils
-from net import resnet50
+from net.resnet import resnet50
 from torchvision import transforms
 
 

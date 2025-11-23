@@ -1,15 +1,12 @@
 import torch.nn as nn
 import torch.nn.functional as F
-from net import resnet50
+from net.resnet import resnet50
 import voc12.datasetloader
 import torch
 from torch.utils.data import DataLoader
 from misc import pyutils, torchutils, imutils
 from apex import amp
-import numpy as np
-import matplotlib.pyplot as plt
 from loss_function import LossFunction, BCEDiceLoss
-from voc12.datasetloader import read_multispectral_image, TorchvisionNormalize10Bands
 import warnings
 from cryptography.utils import CryptographyDeprecationWarning
 
@@ -853,7 +850,6 @@ def visualize_cam_heatmap(cam_data):
 
 
 def visual_stage_cams():
-    from net.CBAM_resnet import visualize_heatmaps
     dataset = voc12.datasetloader.MultispectralClassificationDatasetMSF("E:/DWSLNet-main/voc12/label_1.txt")
     sample = dataset[227]
     img_name = sample['name']
