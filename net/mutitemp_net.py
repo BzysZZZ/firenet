@@ -1,5 +1,7 @@
 import torch.nn as nn
 import torch.nn.functional as F
+
+from net.loss_function import BCEDiceLoss
 from net.resnet import resnet50
 import voc12.datasetloader
 import torch

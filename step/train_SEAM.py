@@ -210,9 +210,9 @@ if __name__ == '__main__':
     # 配置命令行参数
     parser = argparse.ArgumentParser()
     parser.add_argument("--batch_size", default=32, type=int, help="训练批次大小")
-    parser.add_argument("--max_epoches", default=200, type=int, help="最大训练轮数")
+    parser.add_argument("--max_epoches", default=150, type=int, help="最大训练轮数")
     parser.add_argument("--network", default="net.resnet38_SEAM", type=str, help="使用的网络模型")
-    parser.add_argument("--lr", default=0.001, type=float, help="学习率")
+    parser.add_argument("--lr", default=0.0005, type=float, help="学习率")
     parser.add_argument("--num_workers", default=8, type=int, help="数据加载的线程数")
     parser.add_argument("--wt_dec", default=5e-4, type=float, help="权重衰减系数")
     parser.add_argument("--train_list", default="voc12/train_aug.txt", type=str, help="训练集列表文件")

@@ -22,7 +22,7 @@ N_CAT = len(CAT_LIST)
 
 CAT_NAME_TO_NUM = dict(zip(CAT_LIST, range(len(CAT_LIST))))
 
-cls_labels_dict = np.load('voc12/cls_labels_mul.npy', allow_pickle=True).item()
+cls_labels_dict = np.load('E:/DWSLNet-main/voc12/cls_labels_mul.npy', allow_pickle=True).item()
 
 
 def decode_int_filename(int_filename):

@@ -109,7 +109,7 @@ def evaluate_folders(gt_dir, pred_dir, save_path=None):
 if __name__ == "__main__":
     # ==== 修改这里 ====
     gt_dir = r"E:/label"
-    pred_dir = r"F:/val/ours"
+    pred_dir = r"F:/val/DWSL"
     save_path = r"C:/Users/Public/fire_eval_results.csv"
 
     evaluate_folders(gt_dir, pred_dir, save_path)

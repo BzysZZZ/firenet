@@ -1,7 +1,7 @@
 """
 生成CAM
 """
-
+import cv2
 import torch
 from matplotlib import cm, pyplot as plt
 from torch import multiprocessing, cuda
@@ -20,11 +20,18 @@ cudnn.enabled = True
 
 
 def work(model, dataset, args):
+
+    # ==================读取txt文件构建列表================== #
+    filelist_path="C:/Users/dell/Desktop/files.txt"
+    with open(filelist_path,'r') as f:
+        valid_names = [os.path.splitext(os.path.basename(line.strip().replace('*', '').strip()))[0]
+                       for line in f.readlines() if line.strip()]
     # 创建热图保存目录
     heatmap_dir = os.path.join(args.output_dir, "cam_heatmaps")
     os.makedirs(heatmap_dir, exist_ok=True)
     os.makedirs(os.path.join(heatmap_dir, "cam1"), exist_ok=True)  # cam1热图目录
     os.makedirs(os.path.join(heatmap_dir, "cam2"), exist_ok=True)  # cam2热图目录
+    os.makedirs(f"F:/val/DWSL",exist_ok=True)
 
     data_loader = DataLoader(dataset, shuffle=False, num_workers=8, pin_memory=True)
 
@@ -61,52 +68,24 @@ def work(model, dataset, args):
 
             # 处理图像名称
             img_name = voc12.datasetloader.mapper_path_to_img_dict_based(img_name[0])
+            pure_name=os.path.splitext(os.path.basename(img_name))[0]
+
+            # ======================= 判断是否在txt列表中 ======================= #
+            if pure_name in valid_names:
+                cam2_np=highres_cam2.squeeze().cpu().numpy()
+                binary=(cam2_np>0.5).astype(np.uint8)*255
+                save_bin_path=f"F:/val/DWSL/{pure_name}.png"
+                cv2.imwrite(save_bin_path,binary)
 
             # 保存npy文件
             cam_dict = {
                 'strided_cam': strided_cam_weight.cpu().detach().numpy(),
                 'highres_cam': highres_cam_weight.cpu().detach().numpy(),
-                'cam1': highres_cam1.cpu().detach().numpy(),  # 保存原始cam1
-                'cam2': highres_cam2.cpu().detach().numpy()  # 保存原始cam2
+                'cam1': highres_cam1.squeeze().cpu().detach().numpy(),  # 保存原始cam1
+                'cam2': highres_cam2.squeeze().cpu().detach().numpy()  # 保存原始cam2
             }
-            save_path = f"E:/DWSLNet-main/result/cam/{img_name}_arb.npz"
+            save_path = f"F:/DWSLNet-main/result/cam/DWSL/{img_name}_arb.npz"
             np.savez(save_path, **cam_dict)
-
-            # 可视化并保存热图
-            # 处理cam1
-            cam1_np = highres_cam1.squeeze().cpu().detach().numpy()
-            # 如果是多通道，取第一个通道或求和
-            if len(cam1_np.shape) > 2:
-                cam1_np = cam1_np[0]  # 取第一个通道
-                # 或者使用 cam1_np = np.sum(cam1_np, axis=0) 对所有通道求和
-
-            # 处理cam2
-            cam2_np = highres_cam2.squeeze().cpu().detach().numpy()
-            if len(cam2_np.shape) > 2:
-                cam2_np = cam2_np[0]  # 取第一个通道
-                # 或者使用 cam2_np = np.sum(cam2_np, axis=0) 对所有通道求和
-
-            # 保存cam1热图
-            plt.figure(figsize=(10, 10))
-            plt.imshow(cam1_np, cmap=cm.jet)
-            plt.colorbar(fraction=0.046, pad=0.04)
-            plt.title(f'CAM1 - {img_name}')
-            plt.axis('off')
-            plt.tight_layout()
-            plt.savefig(os.path.join(heatmap_dir, "cam1", f"{img_name}_cam1_heatmap.png"),
-                        bbox_inches='tight', dpi=300)
-            plt.close()
-
-            # 保存cam2热图
-            plt.figure(figsize=(10, 10))
-            plt.imshow(cam2_np, cmap=cm.jet)
-            plt.colorbar(fraction=0.046, pad=0.04)
-            plt.title(f'CAM2 - {img_name}')
-            plt.axis('off')
-            plt.tight_layout()
-            plt.savefig(os.path.join(heatmap_dir, "cam2", f"{img_name}_cam2_heatmap.png"),
-                        bbox_inches='tight', dpi=300)
-            plt.close()
 
             # 进度提示
             if iter % (len(dataset) // 20) == 0:
