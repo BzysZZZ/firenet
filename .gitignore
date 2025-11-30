@@ -3,6 +3,7 @@
 /.idea/.gitignore
 /voc12/22.txt
 /sess/arb.pth
+/sess/backbone.pth
 /sess/backbone_threshold.pth
 /.idea/DWSLNet-main.iml
 /.idea/encodings.xml
@@ -54,3 +55,13 @@
 /voc12/train_multi_label.txt
 /voc12/val_multi_label.txt
 /.idea/vcs.xml
+/voc12/mapper.txt
+/voc12/cls_labels_mul.npy
+/voc12/label.txt
+/voc12/label_0.txt
+/voc12/label_1.txt
+/voc12/train_val.txt
+/voc12/train_mul_re.txt
+**/*.pth
+**/*.txt
+**/*.png
