@@ -48,13 +48,13 @@ def validate(model, data_loader):
 
 def run():
     batch_size = 16
-    epoches = 200
+    epoches = 100
     lr = 0.001
 
     print('train_wavecam')
     model = net.waveCAM.resnet50_cam.Net_CAM_Feature()
     param_groups = model.trainable_parameters()
-    model.load_state_dict(torch.load("E:/DWSLNet-main/dict/waveCAM/resnet50.pth"), strict=False)
+    model.load_state_dict(torch.load("F:/dict/resnet50_new/resnet_119.pth"), strict=False)
     model = torch.nn.DataParallel(model).cuda()
 
     wavecam_predictor = net.waveCAM.resnet50_cam.Class_Predictor_wavecam(2, 2048)
