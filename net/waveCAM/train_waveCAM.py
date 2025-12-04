@@ -61,11 +61,11 @@ def run():
     wavecam_predictor = torch.nn.DataParallel(wavecam_predictor).cuda()
     wavecam_predictor.train()
 
-    train_dataset = voc12.datasetloader.MultiTemporalDataset("voc12/train_mul_re.txt", mode=10)
+    train_dataset = voc12.datasetloader.MultiTemporalDataset("E:/DWSLNet-main/voc12/train_mul_re.txt", mode=10)
     train_data_loader = DataLoader(train_dataset, batch_size=batch_size,
                                    shuffle=True, num_workers=8, pin_memory=True, drop_last=True)
 
-    val_dataset = voc12.datasetloader.MultiTemporalDataset("voc12/val_mul_re.txt", mode=10)
+    val_dataset = voc12.datasetloader.MultiTemporalDataset("E:/DWSLNet-main/voc12/val_mul_re.txt", mode=10)
     val_data_loader = DataLoader(val_dataset, batch_size=batch_size,
                                  shuffle=False, num_workers=8, pin_memory=True, drop_last=True)
 
@@ -99,7 +99,13 @@ def run():
         for step, pack in enumerate(train_data_loader):
 
             img = pack['img'].cuda()
-            label = pack['label'].cuda(non_blocking=True)
+            label = pack['label'].cuda()
+
+            # 自动判断并 one-hot
+            if label.dim() == 1:
+                label = F.one_hot(label.long(), num_classes=2).float()
+            elif label.size(1) == 1:
+                label = F.one_hot(label[:, 0].long(), num_classes=2).float()
 
             x, cam, cams, features = model(img)
             loss_cls = F.multilabel_soft_margin_loss(x, label)
@@ -166,5 +172,4 @@ def run():
 
 if __name__ == '__main__':
     from net.waveCAM.resnet50 import train_basenet
-    train_basenet()
     run()
