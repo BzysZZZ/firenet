@@ -164,15 +164,19 @@ def make_our_cams():
 
     print("\n🔥 所有 avg_cam2 二值图像生成完成！")
 
-    """
+def save_cams():
+
     # 实例化 fuse_net 模型
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = fuse_net()
     model.load_state_dict(torch.load('E:/DWSLNet-main/dict/multi_temp_backbone.pth', map_location=device))
     model.to(device).eval()
+    dataset=voc12.datasetloader.MultiTemporalDataset("C:/Users/dell/Desktop/files2.txt",mode=9)
+    loader=DataLoader(dataset)
 
     output_path = 'F:/DWSLNet-main/result/cam'
     os.makedirs(output_path, exist_ok=True)
-    
+
 
     for step, pack in tqdm(enumerate(loader), total=len(loader), desc="Saving CAMs"):
         imgs = pack['img'].to(device)
@@ -202,11 +206,9 @@ def make_our_cams():
             mapped_name = voc12.datasetloader.mapper_path_to_img_dict_based(names[i])
 
             # TODO 打开保存
-            # save_path = os.path.join(output_path, f'{mapped_name}_fuse_net.npz')
+            save_path = os.path.join(output_path, f'{mapped_name}_fuse_net.npz')
             # 最终保存的图像后缀为fuse_net，stage1为cls，（256,256）,stage2为diff，(256,256)
-            # np.savez(save_path, stage1=avg_cam1, stage2=avg_cam2)
-
-    """
+            np.savez(save_path, stage1=avg_cam1, stage2=avg_cam2)
 
 
 if __name__ == '__main__':

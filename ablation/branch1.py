@@ -1,3 +1,4 @@
+import numpy as np
 import torch.nn as nn
 import torch.nn.functional as F
 
@@ -55,9 +56,9 @@ class Base_net(nn.Module):
         x=torchutils.gap2d(x,keepdims=True)
         x=self.classifier(x)
 
-        # cams=self.get_stage_cams()
+        cams=self.get_stage_cams()
 
-        return x
+        return x,cams
 
     def get_stage_cams(self):
         cams=[]
@@ -167,5 +168,196 @@ def validate_basenet(model, data_loader):
     print('loss:%.4f' % val_losses['loss'][-1])
     return
 
+def visualize_cams(cmap='jet'):
+    """
+    可视化原图（单波段）、四个CAM和平均CAM。
+    模型和数据在函数内调用。
+
+    参数:
+        raw_img: numpy.ndarray
+            原图 (H, W)，单波段灰度图
+        cmap: str
+            CAM 可视化的颜色映射 (默认 'jet')
+    """
+    dataset = voc12.datasetloader.MultiTemporalDataset(
+        'C:/Users/dell/Desktop/files2.txt', mode=9
+    )
+    raw_img = dataset[0]['swir']
+    raw_img=raw_img.squeeze()
+    img=dataset[0]['img']
+
+    model = Base_net()
+    model.load_state_dict(torch.load(
+        'E:/DWSLNet-main/dict/ablation/branch1_0.001_120.pth',
+        map_location="cpu"  # 如果在CPU推理
+    ))
+    model.eval()
+
+    with torch.no_grad():
+        cams = model(img.unsqueeze(0))[1]  # 假设返回 list/tuple, 包含4个 (H, W) CAM
+
+    assert len(cams) == 3, "模型必须输出4个CAM特征图"
+
+    # === 2. 归一化并求平均 ===
+    norm_cams = []
+    for cam in cams:
+        cam = cam.detach().cpu().numpy().squeeze()  # 先转 numpy
+        cam = (cam - cam.min()) / (cam.max() - cam.min() + 1e-8)
+        norm_cams.append(cam)
+    avg_cam = np.mean(norm_cams, axis=0)
+
+    # === 3. 可视化 ===
+    fig, axes = plt.subplots(2, 3, figsize=(12, 8))
+    axes = axes.ravel()
+
+    # 原图（灰度显示）
+    axes[0].imshow(raw_img, cmap="gray")
+    axes[0].set_title("Original Image")
+    axes[0].axis("off")
+
+    # 四个CAM
+    for i, cam in enumerate(norm_cams):
+        axes[i + 1].imshow(raw_img, cmap="gray")  # 灰度原图
+        axes[i + 1].imshow(cam, cmap=cmap, alpha=0.5)  # CAM 叠加
+        axes[i + 1].set_title(f"CAM {i + 1}")
+        axes[i + 1].axis("off")
+
+    # 平均CAM
+    axes[5].imshow(raw_img, cmap="gray")
+    axes[5].imshow(avg_cam, cmap=cmap, alpha=0.5)
+    axes[5].set_title("Average CAM")
+    axes[5].axis("off")
+
+    plt.tight_layout()
+    plt.savefig('resnet50-result.png')
+    plt.show()
+
+import torch
+import numpy as np
+import cv2
+import matplotlib.pyplot as plt
+import os
+from voc12.datasetloader import MultiTemporalDataset
+def visualize_cams2(cmap='jet'):
+    # === 1. 加载文件列表 ===
+    txt_path = "C:/Users/dell/Desktop/files2.txt"
+    with open(txt_path, "r") as f:
+        img_list = [line.strip() for line in f.readlines() if len(line.strip()) > 0]
+
+    # 输出目录
+    save_root = "F:/val/visual/cls/"
+    os.makedirs(save_root, exist_ok=True)
+
+    # === 2. 数据集 ===
+    dataset = MultiTemporalDataset(
+        'C:/Users/dell/Desktop/files2.txt', mode=9
+    )
+
+    # === 3. 加载模型 ===
+    model = Base_net()
+    model.load_state_dict(torch.load(
+        'E:/DWSLNet-main/dict/ablation/branch1_0.001_120.pth',
+        map_location="cpu"
+    ))
+    model.eval()
+
+    # === 4. 遍历所有图像 ===
+    for idx, img_name in enumerate(img_list):
+        data = dataset[idx]
+
+        raw_img = data['swir'].squeeze()
+        swir = data['swir']
+        pre_swir = data['pre_swir']
+        diff_swir = swir - pre_swir
+        img=data['img']
+
+        # 拼输入
+        with torch.no_grad():
+            cams = model(img.unsqueeze(0))[1]
+
+        # 保证 cams 至少有 3 个
+        assert len(cams) >= 3, "模型输出的 CAM 数量不足 3 个"
+
+        # === 只取 CAM #3 ===
+        cam = cams[2].detach().cpu().numpy().squeeze()
+        cam = (cam - cam.min()) / (cam.max() - cam.min() + 1e-8)
+
+        # === 5. 可视化，只显示 raw_img + CAM3 ===
+        plt.figure(figsize=(6, 6))
+        plt.imshow(raw_img, cmap="gray")
+        plt.imshow(cam, cmap=cmap, alpha=0.5)
+        plt.axis("off")
+
+        # === 6. 保存 ===
+        # img_name=voc12.datasetloader.mapper_path_to_img_dict_based(img_name)
+        img_name=img_name[0:-2]
+        save_path = os.path.join(save_root, f"{img_name}.png")
+        plt.savefig(save_path, dpi=300, bbox_inches='tight')
+        plt.close()
+
+        print(f"Saved: {save_path}")
+
+def visualize_cams3(cmap='jet'):
+    import torch
+    import numpy as np
+    import cv2
+    import os
+    from voc12.datasetloader import MultiTemporalDataset
+
+    # === 1. 加载文件列表 ===
+    txt_path = "C:/Users/dell/Desktop/files2.txt"
+    with open(txt_path, "r") as f:
+        img_list = [line.strip() for line in f.readlines() if len(line.strip()) > 0]
+
+    # 输出目录（按你的要求修改）
+    save_root = "F:/val/cls/"
+    os.makedirs(save_root, exist_ok=True)
+
+    # === 2. 数据集 ===
+    dataset = MultiTemporalDataset(
+        'C:/Users/dell/Desktop/files2.txt', mode=9
+    )
+
+    # === 3. 加载模型 ===
+    model = Base_net()
+    model.load_state_dict(torch.load(
+        'E:/DWSLNet-main/dict/ablation/branch1_0.001_120.pth',
+        map_location="cpu"
+    ))
+    model.eval()
+
+    # === 4. 遍历所有图像 ===
+    for idx, img_name in enumerate(img_list):
+        data = dataset[idx]
+
+        img = data['img']
+
+        # ---- 获取 CAM ----
+        with torch.no_grad():
+            cams = model(img.unsqueeze(0))[1]
+
+        assert len(cams) >= 3, "模型输出的 CAM 数量不足 3 个"
+
+        # === 只取 CAM #3 ===
+        cam = cams[2].detach().cpu().numpy().squeeze()
+
+        # === 归一化 ===
+        cam = (cam - cam.min()) / (cam.max() - cam.min() + 1e-8)
+
+        # 转 uint8 才能 Otsu
+        cam_uint8 = (cam * 255).astype(np.uint8)
+
+        # === OTSU 阈值（自动阈值二值化） ===
+        _, cam_bin = cv2.threshold(cam_uint8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+
+        # === 保存 ===
+        img_name = img_name[:-2]  # 保留文件名（按你原来的处理方式）
+        save_path = os.path.join(save_root, f"{img_name}.png")
+
+        cv2.imwrite(save_path, cam_bin)
+
+        print(f"Saved (Otsu CAM): {save_path}")
+
+
 if __name__ == '__main__':
-    train_basenet()
+    visualize_cams3()

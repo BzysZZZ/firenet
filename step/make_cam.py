@@ -41,6 +41,7 @@ def work(model, dataset, args):
             img_name = pack['name']
             label = pack['label']
             size = pack['size']
+            swir=pack['raw_swir']
 
             strided_size = imutils.get_strided_size(size, 4)
             strided_up_size = imutils.get_strided_up_size(size, 16)
@@ -71,21 +72,38 @@ def work(model, dataset, args):
             pure_name=os.path.splitext(os.path.basename(img_name))[0]
 
             # ======================= 判断是否在txt列表中 ======================= #
-            if pure_name in valid_names:
-                cam2_np=highres_cam2.squeeze().cpu().numpy()
-                binary=(cam2_np>0.5).astype(np.uint8)*255
-                save_bin_path=f"F:/val/DWSL/{pure_name}.png"
-                cv2.imwrite(save_bin_path,binary)
+            cam2_np = highres_cam2.squeeze().cpu().numpy()  # 获取 cam2
+            cam2_np = (cam2_np - cam2_np.min()) / (cam2_np.max() - cam2_np.min() + 1e-6)  # 归一化到 [0,1]
+
+            # 1. 处理 SWIR 图像
+            swir = swir.squeeze().cpu().numpy()  # (H, W)
+            swir = (swir - swir.min()) / (swir.max() - swir.min() + 1e-6)  # 归一化
+            swir = (swir * 255).astype(np.uint8)  # 转换为 uint8 类型（0~255）
+
+            # 2. 将 CAM2 热力图映射到颜色
+            cam2_color = cv2.applyColorMap((cam2_np * 255).astype(np.uint8), cv2.COLORMAP_JET)  # 热力图
+
+            # 3. 叠加 SWIR 图像和 CAM2 热力图
+            swir_rgb = cv2.cvtColor(swir, cv2.COLOR_GRAY2BGR)  # 将 SWIR 转换为 3 通道
+            overlay = cv2.addWeighted(swir_rgb, 0.55, cam2_color, 0.45, 0)  # 叠加图像
+
+            # 4. 保存结果
+            save_path = f"F:/val/visual/DWSL/{img_name}.png"
+            os.makedirs(os.path.dirname(save_path), exist_ok=True)
+            cv2.imwrite(save_path, overlay)
+
+            print(f"Saved: {save_path}")
+
 
             # 保存npy文件
-            cam_dict = {
-                'strided_cam': strided_cam_weight.cpu().detach().numpy(),
-                'highres_cam': highres_cam_weight.cpu().detach().numpy(),
-                'cam1': highres_cam1.squeeze().cpu().detach().numpy(),  # 保存原始cam1
-                'cam2': highres_cam2.squeeze().cpu().detach().numpy()  # 保存原始cam2
-            }
-            save_path = f"F:/DWSLNet-main/result/cam/DWSL/{img_name}_arb.npz"
-            np.savez(save_path, **cam_dict)
+            # cam_dict = {
+            #     'strided_cam': strided_cam_weight.cpu().detach().numpy(),
+            #     'highres_cam': highres_cam_weight.cpu().detach().numpy(),
+            #     'cam1': highres_cam1.squeeze().cpu().detach().numpy(),  # 保存原始cam1
+            #     'cam2': highres_cam2.squeeze().cpu().detach().numpy()  # 保存原始cam2
+            # }
+            # save_path = f"F:/DWSLNet-main/result/cam/DWSL/{img_name}_arb.npz"
+            # np.savez(save_path, **cam_dict)
 
             # 进度提示
             if iter % (len(dataset) // 20) == 0:
@@ -180,7 +198,7 @@ def run(args):
 
     # dataset = voc12.dataloader.VOC12ClassificationDatasetMSF(args.train_list,
     #                                                         voc12_root=args.voc12_root, scales=args.cam_scales)
-    dataset = voc12.datasetloader.MultiTemporalDataset('voc12/label_1.txt', args.voc12_root)
+    dataset = voc12.datasetloader.MultiTemporalDataset('C:/Users/dell/Desktop/files2.txt', args.voc12_root)
     # dataset = torchutils.split_dataset(dataset, n_gpus)
 
     print('[ ', end='')

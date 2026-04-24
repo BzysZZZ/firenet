@@ -108,7 +108,7 @@ if __name__ == '__main__':
     # ---------------------------
     # 4. 创建保存路径
     # ---------------------------
-    save_dir = "F:/val/layercam/"             # ← 新增 ScoreCAM 目录
+    save_dir = "F:/val/visual/layercam/"
 
     os.makedirs(save_dir, exist_ok=True)
 
@@ -131,19 +131,26 @@ if __name__ == '__main__':
         # ---------------------------
         H, W = pack["img"].shape[1:]
         layercam = cv2.resize(layercam, (W, H), interpolation=cv2.INTER_LINEAR)
-
+        swir = pack["raw_swir"].squeeze().cpu().numpy()  # (H, W)
+        swir = (swir - swir.min()) / (swir.max() - swir.min() + 1e-6)  # 归一化到 [0, 1]
+        swir = (swir * 255).astype(np.uint8)  # 转换为 uint8
 
         # ---------------------------
-        # 阈值化
+        # 将 LayerCAM 转换为热力图
         # ---------------------------
-        thr_value = 0.44
+        layercam_color = cv2.applyColorMap((layercam * 255).astype(np.uint8), cv2.COLORMAP_JET)  # 热力图
 
-        layercam_bin = (layercam >= thr_value).astype(np.uint8) * 255
+        # ---------------------------
+        # 叠加 LayerCAM 和 SWIR 图像
+        # ---------------------------
+        swir_rgb = cv2.cvtColor(swir, cv2.COLOR_GRAY2BGR)  # 将 SWIR 转换为 3 通道
+        overlay = cv2.addWeighted(swir_rgb, 0.55, layercam_color, 0.45, 0)  # 叠加图像
 
         # ---------------------------
         # 保存结果
         # ---------------------------
-
-        cv2.imwrite(os.path.join(save_dir, f"{name}.png"), layercam_bin)
+        save_path = os.path.join(save_dir, f"{name}.png")
+        os.makedirs(os.path.dirname(save_path), exist_ok=True)
+        cv2.imwrite(save_path, overlay)
 
         print(f"处理完：{name}")

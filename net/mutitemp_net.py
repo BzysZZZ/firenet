@@ -605,7 +605,7 @@ def validate(model, data_loader):
 
 def fun():
     dataset = voc12.datasetloader.MultiTemporalDataset("E:/DWSLNet-main/voc12/label_1.txt",mode=9)
-    sample = dataset[2063]
+    sample = dataset[1369]
     model = fuse_net()
     model.load_state_dict(torch.load("E:/DWSLNet-main/dict/multi_temp_backbone3.pth"), strict=False)
     raw_img = sample['raw_img']
@@ -617,7 +617,8 @@ def fun():
     y = torch.stack([swir, pre_swir, diff_swir], dim=0).unsqueeze(0)  # [1, 3, H, W]
     output = model(img.unsqueeze(0), y)
     stages1, stages2 = output[4], output[5]
-    visualize_results(raw_img, raw_pre, stages1, stages2)
+    # visualize_results_and_save_single(raw_img, raw_pre, stages1, stages2)
+    visualize_results(raw_img,raw_pre,stages1,stages2)
 
 def train_basenet(path):
     learning_rate = 0.0002
@@ -716,9 +717,11 @@ def validate_basenet(model, data_loader):
 import numpy as np
 import matplotlib.pyplot as plt
 import torch
+import os
+import cv2
 
 
-def visualize_cams(cmap='jet'):
+def save_resnet_cams(cmap='jet'):
     """
     可视化原图（单波段）、四个CAM和平均CAM。
     模型和数据在函数内调用。
@@ -730,59 +733,68 @@ def visualize_cams(cmap='jet'):
             CAM 可视化的颜色映射 (默认 'jet')
     """
 
+    cmap = cv2.COLORMAP_JET
 
+    # ---------------------------
+    # 1. 加载数据集
+    # ---------------------------
     dataset = voc12.datasetloader.MultiTemporalDataset(
-        'E:/DWSLNet-main/voc12/label_1.txt', mode=10
+        'C:/Users/dell/Desktop/files2.txt', mode=10
     )
-    raw_img = dataset[1220]['swir']
-    raw_img=raw_img.squeeze()
-    img=dataset[1220]['img']
 
-    model = Base_net()
-    model.load_state_dict(torch.load(
-        'E:/DWSLNet-main/dict/resnet50_1.pth',
-        map_location="cpu"  # 如果在CPU推理
-    ))
-    model.eval()
+    # ---------------------------
+    # 2. 逐文件处理
+    # ---------------------------
+    for pack in dataset:
+        raw_img = pack['raw_img']
+        swir = pack["raw_swir"].squeeze().cpu().numpy()  # (H, W)
+        swir = (swir - swir.min()) / (swir.max() - swir.min() + 1e-6)
+        swir = (swir * 255).astype(np.uint8)
 
-    with torch.no_grad():
-        cams = model(img.unsqueeze(0))[1]  # 假设返回 list/tuple, 包含4个 (H, W) CAM
+        img = pack['img']
+        img_name = pack['name']
+        img_name=voc12.datasetloader.mapper_path_to_img_dict_based(img_name)
 
-    assert len(cams) == 4, "模型必须输出4个CAM特征图"
+        # ---------------------------
+        # 3. 加载模型并推理
+        # ---------------------------
+        model = Base_net()
+        model.load_state_dict(torch.load(
+            'E:/DWSLNet-main/dict/resnet50_1.pth',
+            map_location="cpu"
+        ))
+        model.eval()
 
-    # === 2. 归一化并求平均 ===
-    norm_cams = []
-    for cam in cams:
-        cam = cam.detach().cpu().numpy().squeeze()  # 先转 numpy
-        cam = (cam - cam.min()) / (cam.max() - cam.min() + 1e-8)
-        norm_cams.append(cam)
-    avg_cam = np.mean(norm_cams, axis=0)
+        with torch.no_grad():
+            cams = model(img.unsqueeze(0))[1]  # 返回 list/tuple, 4个CAM
 
-    # === 3. 可视化 ===
-    fig, axes = plt.subplots(2, 3, figsize=(12, 8))
-    axes = axes.ravel()
+        assert len(cams) == 4, "模型必须输出4个CAM特征图"
 
-    # 原图（灰度显示）
-    axes[0].imshow(raw_img, cmap="gray")
-    axes[0].set_title("Original Image")
-    axes[0].axis("off")
+        # ---------------------------
+        # 4. 取第3张CAM并归一化
+        # ---------------------------
+        cam3 = cams[2].detach().cpu().numpy().squeeze()
+        cam3 = (cam3 - cam3.min()) / (cam3.max() - cam3.min() + 1e-8)
+        cam3_uint8 = (cam3 * 255).astype(np.uint8)
 
-    # 四个CAM
-    for i, cam in enumerate(norm_cams):
-        axes[i + 1].imshow(raw_img, cmap="gray")  # 灰度原图
-        axes[i + 1].imshow(cam, cmap=cmap, alpha=0.5)  # CAM 叠加
-        axes[i + 1].set_title(f"CAM {i + 1}")
-        axes[i + 1].axis("off")
+        # ---------------------------
+        # 5. 将 CAM 转为热力图
+        # ---------------------------
+        cam_color = cv2.applyColorMap(cam3_uint8, cmap)
 
-    # 平均CAM
-    axes[5].imshow(raw_img, cmap="gray")
-    axes[5].imshow(avg_cam, cmap=cmap, alpha=0.5)
-    axes[5].set_title("Average CAM")
-    axes[5].axis("off")
+        # ---------------------------
+        # 6. 叠加 SWIR 和 CAM
+        # ---------------------------
+        swir_rgb = cv2.cvtColor(swir, cv2.COLOR_GRAY2BGR)
+        overlay = cv2.addWeighted(swir_rgb, 0.55, cam_color, 0.45, 0)
 
-    plt.tight_layout()
-    plt.savefig('resnet50-result.png')
-    plt.show()
+        # ---------------------------
+        # 7. 保存结果
+        # ---------------------------
+        save_path = f'F:/val/visual/CAM/{img_name}.png'
+        cv2.imwrite(save_path, overlay)
+
+        print(f"Saved overlay: {save_path}")
 
 
 def save_result():
@@ -817,6 +829,113 @@ def save_result():
         Image.fromarray(stages2[i]).save(f"branch_cd_stage{i+1}_cam.tiff")
     Image.fromarray(swir.numpy()).save(f"swir.tiff")
     Image.fromarray(pre_swir.numpy()).save(f"pre_swir.tiff")
+
+def visualize_results_and_save_single(
+    raw_img,
+    raw_pre,
+    stages1,
+    stages2,
+    save_dir="vis_results",
+    show=False
+):
+    """
+    将每个子图分别保存，按 (row, col) 命名
+
+    参数:
+        raw_img: 后时相原图 [C,H,W] or [1,C,H,W]
+        raw_pre: 前时相原图 [C,H,W] or [1,C,H,W]
+        stages1: list of 3 CAM
+        stages2: list of 3 CAM
+        save_dir: 保存目录
+        show: 是否显示整体大图
+    """
+
+    os.makedirs(save_dir, exist_ok=True)
+
+    def to_numpy(x):
+        if isinstance(x, torch.Tensor):
+            x = x.detach().cpu().numpy()
+        return x
+
+    def normalize_band(band):
+        band = to_numpy(band)
+        band = np.squeeze(band)
+        band_min, band_max = np.min(band), np.max(band)
+        return (band - band_min) / (band_max - band_min + 1e-5)
+
+    def save_single(img, row, col, name, cmap="gray"):
+        plt.figure(figsize=(4, 4))
+        plt.imshow(img, cmap=cmap)
+        plt.axis("off")
+        fname = f"row{row}_col{col}_{name}.png"
+        plt.savefig(os.path.join(save_dir, fname), dpi=300, bbox_inches="tight")
+        plt.close()
+
+    # ---------- 处理图像 ----------
+    raw_img = to_numpy(raw_img)
+    raw_pre = to_numpy(raw_pre)
+
+    if raw_img.ndim == 4:
+        raw_img = raw_img[0]
+    if raw_pre.ndim == 4:
+        raw_pre = raw_pre[0]
+
+    raw_img = np.transpose(raw_img, (1, 2, 0))
+    raw_pre = np.transpose(raw_pre, (1, 2, 0))
+
+    post_swir = normalize_band(raw_img[:, :, 9])
+    pre_swir = normalize_band(raw_pre[:, :, 9])
+    diff_swir = np.abs(post_swir - pre_swir)
+
+    # ---------- 第一行 ----------
+    save_single(pre_swir, 0, 0, "pre_swir")
+    save_single(post_swir, 0, 1, "post_swir")
+    save_single(diff_swir, 0, 2, "diff_swir")
+
+    # ---------- 第二行：Stage1 ----------
+    for i in range(3):
+        cam = normalize_band(stages1[i])
+        save_single(cam, 1, i, f"stage1_cam{i+1}", cmap="jet")
+
+    avg_stage1 = (
+        normalize_band(stages1[0]) * 0.5
+        + normalize_band(stages1[1]) * 0.3
+        + normalize_band(stages1[2]) * 0.2
+    )
+    save_single(avg_stage1, 1, 3, "stage1_avg_cam", cmap="jet")
+
+    # ---------- 第三行：Stage2 ----------
+    for i in range(3):
+        cam = normalize_band(stages2[i])
+        save_single(cam, 2, i, f"stage2_cam{i+1}", cmap="jet")
+
+    avg_stage2 = (
+        normalize_band(stages2[0]) * 0.5
+        + normalize_band(stages2[1]) * 0.3
+        + normalize_band(stages2[2]) * 0.2
+    )
+    save_single(avg_stage2, 2, 3, "stage2_avg_cam", cmap="jet")
+
+    # ---------- 可选整体显示 ----------
+    if show:
+        fig, axs = plt.subplots(3, 4, figsize=(18, 12))
+
+        axs[0, 0].imshow(pre_swir, cmap="gray")
+        axs[0, 1].imshow(post_swir, cmap="gray")
+        axs[0, 2].imshow(diff_swir, cmap="gray")
+
+        for i in range(3):
+            axs[1, i].imshow(normalize_band(stages1[i]), cmap="jet")
+            axs[2, i].imshow(normalize_band(stages2[i]), cmap="jet")
+
+        axs[1, 3].imshow(avg_stage1, cmap="jet")
+        axs[2, 3].imshow(avg_stage2, cmap="jet")
+
+        for ax in axs.flat:
+            ax.axis("off")
+
+        plt.tight_layout()
+        plt.show()
 
 
 if __name__ == '__main__':

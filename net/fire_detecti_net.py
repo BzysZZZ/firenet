@@ -329,7 +329,7 @@ def validate(model, data_loader):
     print('loss_cps: %.4f' % val_losses['loss_cps'][-1])
     return
 
-
+"""
 def draw_cam():
     model = FDN_net()
     model.load_state_dict(torch.load('E:/DWSLNet-main/sess/FDN_strain_guided.pth'))
@@ -362,6 +362,90 @@ def draw_cam():
 
             if iter % (len(dataset) // 20) == 0:
                 print('%d ' % ((5 * iter + 1) // (len(dataset) // 20)), end='')
+
+"""
+
+def multispectral_to_rgb(raw_img_tensor):
+    raw_img=raw_img_tensor.detach().cpu().numpy()
+    if raw_img.ndim==4:
+        raw_img=raw_img[0]
+
+    r=raw_img[4-1]
+    g=raw_img[3-1]
+    b=raw_img[2-1]
+
+    def norm_to_uint8(x):
+        x=x.astype(np.float32)
+        x=(x-x.min())/(x.max()-x.min()+1e-6)
+        x=(x*255).clip(0,255)
+        return x.astype(np.uint8)
+
+    rgb=np.stack([norm_to_uint8(r),norm_to_uint8(g),norm_to_uint8(b)],axis=-1)
+    return rgb
+
+def draw_cam(show_count=10):
+    model=FDN_net()
+    model.load_state_dict(torch.load('E:/DWSLNet-main/sess/FDN_without_BAI.pth'))
+    dataset=voc12.datasetloader.MultispectralClassificationDatasetMSF('E:/DWSLNet-main/voc12/files2.txt')
+    dataloader=DataLoader(dataset,shuffle=True,num_workers=8,pin_memory=True)
+
+    with torch.no_grad():
+        model.cuda()
+        shown=0
+        for iter,pack in enumerate(dataloader):
+            img_name=pack['name']
+            label=pack['label']
+            size=pack['size']
+            raw_img=pack['raw_img'].cuda()
+
+            up_size=imutils.get_strided_up_size(size,16)
+            img=pack['img'].cuda()
+            outputs=model(img,raw_img)
+            trad_cam,guid_cam=outputs[4],outputs[5]
+
+            cam1=F.interpolate(trad_cam,up_size,mode='bilinear',align_corners=False)
+            cam2=F.interpolate(guid_cam,up_size,mode='bilinear',align_corners=False)
+
+            img_name=voc12.datasetloader.mapper_path_to_img_dict_based(img_name[0])
+            cam_dict={
+                'trad_cam':cam1.cpu().detach().numpy(),
+                'guid_cam':cam2.cpu().detach().numpy()
+            }
+
+            rgb_img=multispectral_to_rgb(pack['raw_img'])
+            trad_cam_map=cam_dict['trad_cam'][0,0]
+            guid_cam_map=cam_dict['guid_cam'][0,0]
+
+            fig,axes=plt.subplots(1,3,figsize=(15,5))
+            fig.suptitle(img_name)
+
+            axes[0].imshow(rgb_img)
+            axes[0].set_title('RGB')
+            axes[0].axis('off')
+
+            axes[1].imshow(rgb_img)
+            axes[1].imshow(trad_cam_map,cmap='jet',alpha=0.5)
+            axes[1].set_title('Traditional CAM')
+            axes[1].axis('off')
+
+            axes[2].imshow(rgb_img)
+            axes[2].imshow(guid_cam_map,cmap='jet',alpha=0.5)
+            axes[2].set_title('Guided CAM')
+            axes[2].axis('off')
+
+            plt.tight_layout()
+            plt.show()
+            shown+=1
+
+            if shown>=show_count:
+                break
+
+            if iter % (len(dataset)//20)==0:
+                print('%d'%((5*iter+1)//(len(dataset)//20)),end='')
+
+
+
+
 
 
 def fun2():
@@ -420,4 +504,4 @@ def fun3():
 
 
 if __name__ == '__main__':
-    fun3()
+    draw_cam()

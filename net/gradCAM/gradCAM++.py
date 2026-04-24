@@ -173,8 +173,11 @@ import numpy as np
 from torch.utils.data import DataLoader
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-if __name__ == '__main__':
 
+def binary_gradCAMpp():
+    """
+    该代码gradCAM有问题
+    """
     # ---------------------
     # 1. 加载数据
     # ---------------------
@@ -254,3 +257,87 @@ if __name__ == '__main__':
         cv2.imwrite(os.path.join(save_dir_gradpp, f"{name}.png"), campp_bin)
 
         print(f"处理完：{name}")
+
+import os
+import cv2
+import torch
+import numpy as np
+from PIL import Image
+
+if __name__ == '__main__':
+
+    # ---------------------
+    # 1. 数据加载
+    # ---------------------
+    import voc12.datasetloader
+
+    dataset = voc12.datasetloader.MultiTemporalDataset(
+        "C:/Users/dell/Desktop/files.txt", mode=10
+    )
+
+    # ---------------------
+    # 2. 模型加载
+    # ---------------------
+    from net.gradCAM.resnet50 import resnet50
+    model = resnet50()
+    model.load_state_dict(torch.load("F:/dict/resnet50_new/resnet_119.pth"))
+    model.to(device)
+    model.eval()
+
+    target_layer = get_target_layer(model)
+    campp_generator = GradCAMpp(model, target_layer)
+
+    # ---------------------
+    # 3. 输出路径
+    # ---------------------
+    save_dir = "F:/val/visual/gradCAMpp/"
+    os.makedirs(save_dir, exist_ok=True)
+
+    # ---------------------
+    # 4. 遍历 dataset
+    # ---------------------
+    for pack in dataset:
+
+        img = pack["img"].unsqueeze(0).to(device)  # (1,10,H,W)
+        name = pack['name']
+        name = voc12.datasetloader.mapper_path_to_img_dict_based(name)
+
+        # --------- Grad-CAM++ ---------
+        _, campp = campp_generator(img)
+        campp = campp[0].cpu().numpy()   # (H,W), already normalized 0~1
+
+        # ---------------------
+        # 5. resize 到原图大小
+        # ---------------------
+        _, _, H, W = img.shape
+        campp = cv2.resize(campp, (W, H), interpolation=cv2.INTER_LINEAR)
+
+        # ---------------------
+        # 6. 取 SWIR 作为底图
+        # ---------------------
+        SWIR = pack["raw_swir"]  # (10,H,W)
+        if torch.is_tensor(SWIR):
+            SWIR = SWIR.cpu().numpy()
+
+
+        SWIR = (SWIR - SWIR.min()) / (SWIR.max() - SWIR.min() + 1e-6)
+        SWIR = (SWIR * 255).astype(np.uint8)  # gray image
+
+        # ---------------------
+        # 7. CAM++ → 热力图
+        # ---------------------
+        cam_color = cv2.applyColorMap((campp * 255).astype(np.uint8), cv2.COLORMAP_JET)
+
+        # ---------------------
+        # 8. 叠加 SWIR + CAM++（透明度 0.45）
+        # ---------------------
+        swir_rgb = cv2.cvtColor(SWIR, cv2.COLOR_GRAY2BGR)
+        overlay = cv2.addWeighted(swir_rgb, 0.55, cam_color, 0.45, 0)
+
+        # ---------------------
+        # 9. 保存叠加图
+        # ---------------------
+        save_path = os.path.join(save_dir, f"{name}.png")
+        cv2.imwrite(save_path, overlay)
+
+        print(f"Saved CAM++ → {save_path}")
